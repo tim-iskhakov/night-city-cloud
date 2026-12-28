@@ -1,0 +1,577 @@
+/* Shared Night City visual system: host pages + embedded RED builder. */
+@font-face {
+  font-family: "Manrope";
+  src: url("/kuznitsa/assets/manrope-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Manrope";
+  src: url("/kuznitsa/assets/manrope-cyrillic.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 800;
+  unicode-range: U+0400-045F, U+0490-0491, U+2116;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --nc-bg: #0e121a;
+  --nc-surface: #161d28;
+  --nc-raised: #202a38;
+  --nc-deep: #111720;
+  --nc-text: #f4f3ef;
+  --nc-secondary: #c9d1de;
+  --nc-muted: #a7b2c4;
+  --nc-faint: #8996aa;
+  --nc-line: #354153;
+  --nc-line-soft: #293342;
+  --nc-amber: #f0c27b;
+  --nc-red: #f26970;
+  --nc-cyan: #79d4d2;
+  --nc-green: #91d19e;
+  --nc-danger: #ff8287;
+  --nc-sans: "Manrope", "Segoe UI", Arial, sans-serif;
+  --nc-mono: "DejaVu Sans Mono", "Cascadia Mono", Consolas, monospace;
+
+  /* Existing Night City names retained for the host app's current CSS. */
+  --bg: var(--nc-bg);
+  --surface: var(--nc-surface);
+  --surface-raised: var(--nc-raised);
+  --surface-deep: var(--nc-deep);
+  --ink: var(--nc-text);
+  --muted: var(--nc-muted);
+  --faint: var(--nc-faint);
+  --line: var(--nc-line);
+  --line-soft: var(--nc-line-soft);
+  --red: var(--nc-red);
+  --red-deep: #aa3d47;
+  --amber: var(--nc-amber);
+  --cyan: var(--nc-cyan);
+  --green: var(--nc-green);
+  --danger: var(--nc-danger);
+  --sans: var(--nc-sans);
+  --mono: var(--nc-mono);
+  font-family: var(--nc-sans);
+}
+
+html { color-scheme: dark; }
+body {
+  font-family: var(--nc-sans);
+  font-size: 16px;
+  line-height: 1.58;
+  color: var(--nc-text);
+  background: var(--nc-bg);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select, textarea { font-family: var(--nc-sans); }
+button:focus-visible, input:focus-visible, select:focus-visible,
+textarea:focus-visible, a:focus-visible, summary:focus-visible {
+  outline: 3px solid var(--nc-amber);
+  outline-offset: 3px;
+}
+.grain { opacity: .035; }
+
+/* Shared hierarchy and affordances in the Night City host pages. */
+body:not(.night-city-embed) h1,
+body:not(.night-city-embed) h2,
+body:not(.night-city-embed) h3,
+body:not(.night-city-embed) h4 {
+  font-family: var(--nc-sans);
+  color: var(--nc-text);
+  text-wrap: pretty;
+}
+body:not(.night-city-embed) .eyebrow,
+body:not(.night-city-embed) .panel-kicker,
+body:not(.night-city-embed) .card-index,
+body:not(.night-city-embed) .section-overline,
+body:not(.night-city-embed) .scene-location,
+body:not(.night-city-embed) .nav-group-label,
+body:not(.night-city-embed) .nav-mini-label,
+body:not(.night-city-embed) .campaign-overline,
+body:not(.night-city-embed) .teaser-label {
+  font-size: 11px;
+  letter-spacing: .09em;
+  color: var(--nc-muted);
+}
+body:not(.night-city-embed) .eyebrow,
+body:not(.night-city-embed) .panel-kicker,
+body:not(.night-city-embed) .card-index,
+body:not(.night-city-embed) .teaser-label { color: var(--nc-amber); }
+body:not(.night-city-embed) .wordmark { font-size: 13px; }
+body:not(.night-city-embed) .wordmark small { font-size: 10px; }
+body:not(.night-city-embed) .top-meta,
+body:not(.night-city-embed) .sync-status,
+body:not(.night-city-embed) .campaign-overline,
+body:not(.night-city-embed) .nav-mini-meta,
+body:not(.night-city-embed) .start-footer {
+  font-size: 10px;
+  color: var(--nc-muted);
+}
+body:not(.night-city-embed) .launch-lede { color: var(--nc-secondary); font-size: 16px; }
+body:not(.night-city-embed) .launch-card > p,
+body:not(.night-city-embed) .scene-description,
+body:not(.night-city-embed) .panel-note { color: var(--nc-secondary); }
+body:not(.night-city-embed) .launch-card label,
+body:not(.night-city-embed) .dialog-card label,
+body:not(.night-city-embed) .roll-form label,
+body:not(.night-city-embed) .combat-forms label {
+  color: var(--nc-secondary);
+  font-size: 13px;
+}
+body:not(.night-city-embed) .scene-section h1 {
+  font-size: clamp(32px, 3.8vw, 52px);
+  line-height: 1.12;
+}
+body:not(.night-city-embed) .scene-description { font-size: clamp(16px, 1.2vw, 18px); }
+body:not(.night-city-embed) .play-panel h2,
+body:not(.night-city-embed) .timeline-head h2,
+body:not(.night-city-embed) .panel-heading h2 { font-size: 20px; }
+body:not(.night-city-embed) .scene-state,
+body:not(.night-city-embed) .live-label,
+body:not(.night-city-embed) .status-pending,
+body:not(.night-city-embed) .panel-subtitle,
+body:not(.night-city-embed) .event-time,
+body:not(.night-city-embed) .event-type,
+body:not(.night-city-embed) .character-owner,
+body:not(.night-city-embed) .character-role,
+body:not(.night-city-embed) .private-mark {
+  font-size: 11px;
+  color: var(--nc-muted);
+}
+body:not(.night-city-embed) .event-actor { font-size: 12px; color: var(--nc-secondary); }
+body:not(.night-city-embed) .event-text { font-size: 14px; color: var(--nc-secondary); line-height: 1.65; }
+body:not(.night-city-embed) .event-row.kind-gm .event-text { font-size: 15px; }
+body:not(.night-city-embed) .party-player b,
+body:not(.night-city-embed) .character-top b,
+body:not(.night-city-embed) .character-empty b { font-size: 14px; }
+body:not(.night-city-embed) .party-player small,
+body:not(.night-city-embed) .character-owner,
+body:not(.night-city-embed) .character-foot,
+body:not(.night-city-embed) .roll-caption { font-size: 12px; }
+body:not(.night-city-embed) .sheet-profile span,
+body:not(.night-city-embed) .sheet-ledger span,
+body:not(.night-city-embed) .sheet-tracker-grid span,
+body:not(.night-city-embed) .lifepath-entry span { font-size: 11px; color: var(--nc-muted); }
+
+body:not(.night-city-embed) .launch-card,
+body:not(.night-city-embed) .panel,
+body:not(.night-city-embed) .dialog-card,
+body:not(.night-city-embed) .provider-card,
+body:not(.night-city-embed) .action-form,
+body:not(.night-city-embed) .ai-status {
+  border-radius: 12px;
+  border-color: var(--nc-line);
+}
+body:not(.night-city-embed) .launch-card,
+body:not(.night-city-embed) .panel,
+body:not(.night-city-embed) .dialog-card { background-color: var(--nc-surface); }
+body:not(.night-city-embed) .nav-item {
+  min-height: 46px;
+  color: var(--nc-secondary);
+  font-size: 14px;
+  border-radius: 8px;
+}
+body:not(.night-city-embed) .nav-item.active {
+  color: var(--nc-amber);
+  background: #f0c27b17;
+}
+body:not(.night-city-embed) .nav-item.active .nav-icon,
+body:not(.night-city-embed) .nav-icon { color: var(--nc-amber); font-size: 11px; }
+body:not(.night-city-embed) input,
+body:not(.night-city-embed) select,
+body:not(.night-city-embed) textarea {
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid var(--nc-line);
+  border-radius: 8px;
+  background: var(--nc-deep);
+  color: var(--nc-text);
+  font-size: 16px;
+}
+body:not(.night-city-embed) textarea { line-height: 1.55; }
+body:not(.night-city-embed) input::placeholder,
+body:not(.night-city-embed) textarea::placeholder { color: var(--nc-faint); opacity: 1; }
+body:not(.night-city-embed) .button {
+  min-height: 46px;
+  padding-inline: 16px;
+  border-radius: 8px;
+  font-family: var(--nc-sans);
+  font-size: 14px;
+  font-weight: 750;
+}
+body:not(.night-city-embed) .button-primary {
+  color: #281b0b;
+  background: var(--nc-amber);
+  border-color: var(--nc-amber);
+  box-shadow: inset 0 1px 0 #fff6;
+}
+body:not(.night-city-embed) .button-primary:hover {
+  color: #211606;
+  background: #ffda9d;
+  border-color: #ffda9d;
+}
+body:not(.night-city-embed) .button-secondary {
+  color: #a6e2df;
+  background: #173034;
+  border-color: #427477;
+}
+body:not(.night-city-embed) .button-secondary:hover { background: #1d3d40; border-color: var(--nc-cyan); }
+body:not(.night-city-embed) .button-quiet {
+  color: var(--nc-secondary);
+  background: var(--nc-raised);
+  border-color: #465469;
+}
+body:not(.night-city-embed) .button-quiet:hover { color: var(--nc-text); border-color: var(--nc-amber); }
+body:not(.night-city-embed) .button-danger {
+  color: #ffe3e4;
+  background: #57242b;
+  border-color: #a84b55;
+}
+body:not(.night-city-embed) .button-roll {
+  color: #2a1c0c;
+  background: var(--nc-amber);
+  border-color: var(--nc-amber);
+}
+body:not(.night-city-embed) .icon-button {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  color: var(--nc-secondary);
+  background: var(--nc-raised);
+  border-color: #465469;
+}
+body:not(.night-city-embed) .icon-button:hover { color: var(--nc-text); border-color: var(--nc-red); }
+body:not(.night-city-embed) .action-form { background: var(--nc-surface); }
+body:not(.night-city-embed) .action-form textarea { min-height: 84px; border: 0; background: transparent; }
+body:not(.night-city-embed) .action-form-footer { border-color: var(--nc-line-soft); }
+body:not(.night-city-embed) .action-form-footer > span,
+body:not(.night-city-embed) .card-footnote { color: var(--nc-muted); font-size: 12px; }
+body:not(.night-city-embed) #action-form:has(textarea:disabled) { opacity: 1; }
+body:not(.night-city-embed) #action-form:has(textarea:disabled) textarea {
+  color: var(--nc-muted);
+  background: #131a24;
+  opacity: 1;
+  -webkit-text-fill-color: var(--nc-muted);
+}
+body:not(.night-city-embed) #action-form:has(textarea:disabled) textarea::placeholder { color: var(--nc-muted); }
+body:not(.night-city-embed) #send-turn:disabled {
+  color: #c3ccda;
+  background: #354153;
+  border-color: #526075;
+  opacity: 1;
+  cursor: not-allowed;
+}
+body:not(.night-city-embed) .scene-feed { background: #111720; border-color: var(--nc-line); border-radius: 12px; }
+body:not(.night-city-embed) .character-stat,
+body:not(.night-city-embed) .sheet-profile > div,
+body:not(.night-city-embed) .sheet-ledger > div,
+body:not(.night-city-embed) .sheet-tracker-grid > div,
+body:not(.night-city-embed) .sheet-details,
+body:not(.night-city-embed) .sheet-page .character-sheet-block,
+body:not(.night-city-embed) .sheet-condition,
+body:not(.night-city-embed) .sheet-condition-grid > div {
+  background-color: var(--nc-deep);
+  border-color: var(--nc-line);
+  border-radius: 8px;
+}
+body:not(.night-city-embed) .sheet-tabs button {
+  min-height: 46px;
+  border-radius: 8px;
+  background: var(--nc-deep);
+  border-color: var(--nc-line);
+  color: var(--nc-secondary);
+  font-family: var(--nc-sans);
+  font-size: 14px;
+  letter-spacing: 0;
+}
+body:not(.night-city-embed) .sheet-tabs button[aria-pressed="true"] {
+  color: #2a1c0c;
+  background: var(--nc-amber);
+  border-color: var(--nc-amber);
+  font-weight: 800;
+}
+body:not(.night-city-embed) .sheet-details > summary,
+body:not(.night-city-embed) .sheet-edit-group > summary { color: var(--nc-text); }
+body:not(.night-city-embed) .sheet-details > summary::after,
+body:not(.night-city-embed) .sheet-edit-group > summary::after { color: var(--nc-amber); }
+body:not(.night-city-embed) .sheet-edit-button,
+body:not(.night-city-embed) .sheet-edit-group > .button,
+body:not(.night-city-embed) .sheet-item-row .text-action { font-size: 13px; }
+body:not(.night-city-embed) .count-chip {
+  min-width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: #2a1c0c;
+  background: var(--nc-amber);
+  border-color: var(--nc-amber);
+  font-size: 12px;
+}
+body:not(.night-city-embed) .tracker-label,
+body:not(.night-city-embed) .initiative-label,
+body:not(.night-city-embed) .roll-form > label,
+body:not(.night-city-embed) .sheet-skill-search-label { color: var(--nc-muted); }
+
+/* The imported RED workspace gets the same tokens, type and controls in its iframe. */
+body.night-city-embed {
+  --page: var(--nc-bg);
+  --panel: var(--nc-surface);
+  --line: var(--nc-line-soft);
+  --edge: #465469;
+  --text: var(--nc-text);
+  --sub: var(--nc-secondary);
+  --muted: var(--nc-muted);
+  --gold: var(--nc-amber);
+  --ink: #281b0b;
+  font-family: var(--nc-sans);
+  font-size: 15px;
+  line-height: 1.58;
+  color: var(--nc-text);
+  background: var(--nc-bg);
+}
+body.night-city-embed button,
+body.night-city-embed input,
+body.night-city-embed select,
+body.night-city-embed textarea { font-family: var(--nc-sans); font-size: 15px; }
+body.night-city-embed button,
+body.night-city-embed input,
+body.night-city-embed select,
+body.night-city-embed textarea {
+  min-height: 44px;
+  border-color: var(--nc-line);
+  border-radius: 8px;
+  background-color: var(--nc-deep);
+}
+body.night-city-embed button { color: var(--nc-text); }
+body.night-city-embed button.primary {
+  color: var(--nc-ink);
+  background: var(--nc-amber);
+  border-color: var(--nc-amber);
+  box-shadow: inset 0 1px 0 #fff6;
+}
+body.night-city-embed button.primary:hover:not(:disabled) {
+  color: var(--nc-ink);
+  background: #ffda9d;
+  border-color: #ffda9d;
+}
+body.night-city-embed button.picked,
+body.night-city-embed button[aria-pressed="true"]:not(.plain,.card) {
+  color: var(--nc-amber);
+  border-color: var(--nc-amber);
+  background: #f0c27b1c;
+}
+body.night-city-embed h1,
+body.night-city-embed h2,
+body.night-city-embed h3,
+body.night-city-embed h4,
+body.night-city-embed .brand,
+body.night-city-embed .hero-name {
+  font-family: var(--nc-sans);
+  color: var(--nc-text);
+  text-shadow: none;
+}
+body.night-city-embed h1 { font-size: clamp(26px, 2.2vw, 32px); }
+body.night-city-embed h2 { font-size: 23px; }
+body.night-city-embed h3 { font-size: 20px; }
+body.night-city-embed p,
+body.night-city-embed .info,
+body.night-city-embed li { color: var(--nc-secondary); }
+body.night-city-embed small,
+body.night-city-embed .muted { color: var(--nc-muted); font-size: 13px; }
+body.night-city-embed .panel,
+body.night-city-embed dialog { border-radius: 12px; border-color: var(--nc-line); }
+body.night-city-embed #steps,
+body.night-city-embed #editor,
+body.night-city-embed #summary {
+  border-color: var(--nc-line);
+  background: var(--nc-surface);
+}
+body.night-city-embed #steps button {
+  min-height: 46px;
+  border-radius: 8px;
+  color: var(--nc-secondary);
+  font-size: 14px;
+}
+body.night-city-embed #steps button[aria-current] {
+  color: var(--nc-amber);
+  background: #f0c27b18;
+  border-color: #c89a5c88;
+}
+body.night-city-embed #steps button > .icon { color: var(--nc-muted); }
+body.night-city-embed #steps button[aria-current] > .icon { color: var(--nc-amber); }
+body.night-city-embed .kicker,
+body.night-city-embed .field > label,
+body.night-city-embed label { color: var(--nc-secondary); }
+body.night-city-embed .field > label { font-size: 13px; }
+body.night-city-embed .identity:before { opacity: .55; }
+body.night-city-embed .hero-name { color: var(--nc-text); }
+body.night-city-embed .facts,
+body.night-city-embed .fact { color: var(--nc-secondary); }
+body.night-city-embed .fact .icon,
+body.night-city-embed .card i,
+body.night-city-embed .level label { color: var(--nc-amber); }
+body.night-city-embed .card { border-radius: 10px; }
+body.night-city-embed .card[aria-pressed="true"] { border-color: var(--nc-amber); box-shadow: 0 0 0 2px var(--nc-amber), 0 0 18px #f0c27b25; }
+body.night-city-embed .tabs button,
+body.night-city-embed #nav button { min-height: 44px; font-size: 14px; }
+body.night-city-embed input::placeholder,
+body.night-city-embed textarea::placeholder { color: var(--nc-faint); opacity: 1; }
+
+@media (max-width: 700px) {
+  body:not(.night-city-embed) .game-topbar { min-height: 64px; }
+  body:not(.night-city-embed) .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) !important;
+    min-height: auto;
+    overflow: visible;
+  }
+  body:not(.night-city-embed) .workspace > .nav-rail {
+    position: sticky;
+    z-index: 20;
+    top: 64px;
+    grid-column: 1;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    padding: 7px 8px;
+    gap: 5px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    border-right: 0;
+    border-bottom: 1px solid var(--nc-line-soft);
+    background: var(--nc-surface);
+    scrollbar-width: thin;
+  }
+  body:not(.night-city-embed) .nav-group-label,
+  body:not(.night-city-embed) .nav-spacer,
+  body:not(.night-city-embed) .nav-campaign,
+  body:not(.night-city-embed) .nav-bottom { display: none !important; }
+  body:not(.night-city-embed) .nav-item,
+  body:not(.night-city-embed) .nav-item:not(.active) {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 92px;
+    min-height: 46px;
+    justify-content: center;
+    padding: 0 12px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  body:not(.night-city-embed) .nav-item .nav-icon { font-size: 10px; }
+  body:not(.night-city-embed) .main-column { padding: 0 0 28px; }
+  body:not(.night-city-embed) .right-rail {
+    grid-column: 1;
+    padding: 14px 12px;
+    border-left: 0;
+    border-top: 1px solid var(--nc-line-soft);
+    background: transparent;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body:not(.night-city-embed) .scene-section h1 { font-size: clamp(30px, 8vw, 40px); }
+  body:not(.night-city-embed) .scene-description { font-size: 16px; }
+  body:not(.night-city-embed) .scene-feed { max-height: 52vh; }
+  body:not(.night-city-embed) .scene-entry-text { font-size: 16px; }
+  body:not(.night-city-embed) .event-text { font-size: 14px; }
+  body:not(.night-city-embed) .action-form textarea { min-height: 92px; font-size: 16px; }
+  body:not(.night-city-embed) .action-form-footer { align-items: center; flex-direction: row; }
+  body:not(.night-city-embed) .action-form-footer > span { max-width: 52%; font-size: 11px; }
+  body:not(.night-city-embed) .button-send { min-height: 48px; }
+  body:not(.night-city-embed) .top-meta { font-size: 10px; }
+  body:not(.night-city-embed) .button-share { min-height: 42px; font-size: 11px; }
+  body:not(.night-city-embed) .sheet-tabs { scrollbar-width: thin; }
+  body:not(.night-city-embed) .sheet-tabs button { min-height: 46px; font-size: 13px; }
+}
+
+@media (max-width: 420px) {
+  body:not(.night-city-embed) .game-topbar { padding-inline: 10px; gap: 8px; }
+  body:not(.night-city-embed) .campaign-heading { padding-left: 8px; }
+  body:not(.night-city-embed) .campaign-overline { font-size: 9px; }
+  body:not(.night-city-embed) .campaign-title { font-size: 13px; }
+  body:not(.night-city-embed) .top-actions { gap: 4px; }
+  body:not(.night-city-embed) .button-share { padding-inline: 8px; }
+  body:not(.night-city-embed) .button-share:not(.campaign-backup-open) { font-size: 10px; }
+  body:not(.night-city-embed) .scene-section,
+  body:not(.night-city-embed) .solo-action-panel,
+  body:not(.night-city-embed) .timeline-section,
+  body:not(.night-city-embed) .party-panel,
+  body:not(.night-city-embed) .tracker-panel,
+  body:not(.night-city-embed) .roll-panel,
+  body:not(.night-city-embed) .provider-card { padding-inline: 14px; }
+  body:not(.night-city-embed) .action-form-footer { align-items: stretch; flex-direction: column; }
+  body:not(.night-city-embed) .action-form-footer > span { max-width: none; }
+  body:not(.night-city-embed) .button-send { width: 100%; }
+}
+
+/* Mobile gameplay header: brand/campaign above full-width actions. */
+@media (max-width: 700px) {
+  body:not(.night-city-embed) .game-topbar {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr);
+    grid-template-areas: "brand campaign" "actions actions";
+    grid-template-rows: 40px 46px;
+    align-content: center;
+    column-gap: 12px;
+    row-gap: 6px;
+    box-sizing: border-box;
+    min-height: 112px;
+    padding: 8px 12px;
+  }
+  body:not(.night-city-embed) .wordmark.compact {
+    grid-area: brand;
+    width: 38px;
+    flex: none;
+    justify-content: center;
+  }
+  body:not(.night-city-embed) .wordmark.compact > span:last-child { display: none; }
+  body:not(.night-city-embed) .campaign-heading {
+    grid-area: campaign;
+    min-width: 0;
+    padding-left: 12px;
+  }
+  body:not(.night-city-embed) .campaign-overline {
+    overflow: hidden;
+    font-size: 9px;
+    letter-spacing: .045em;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  body:not(.night-city-embed) .campaign-title {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 15px;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  body:not(.night-city-embed) .top-actions {
+    grid-area: actions;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    min-width: 0;
+    margin-left: 0;
+    gap: 8px;
+  }
+  body:not(.night-city-embed) .top-actions .sync-status,
+  body:not(.night-city-embed) .top-actions .viewer-badge { display: none; }
+  body:not(.night-city-embed) .top-actions .button-share {
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    padding-inline: 8px;
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  body:not(.night-city-embed) .game-view:has(#scene-section:not([hidden])) .nav-rail { top: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}

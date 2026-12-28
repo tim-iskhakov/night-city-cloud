@@ -1,0 +1,282 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const vm = require("node:vm");
+
+const sourcePath = path.join(__dirname, "..", "web", "solo.js");
+const source = fs.readFileSync(sourcePath, "utf8");
+const htmlPath = path.join(__dirname, "..", "web", "solo.html");
+const html = fs.readFileSync(htmlPath, "utf8");
+const cssPath = path.join(__dirname, "..", "web", "solo.css");
+const css = fs.readFileSync(cssPath, "utf8");
+const kuznitsaPath = path.join(__dirname, "..", "web", "kuznitsa", "app.js");
+const kuznitsaSource = fs.readFileSync(kuznitsaPath, "utf8");
+const sandbox = { document: { addEventListener() {} } };
+vm.runInNewContext(`${source}\nglobalThis.__editorValue = characterSheetEditorValue; globalThis.__exportCharacter = exportCharacterPayload; globalThis.__parseCharacterImport = parseCharacterImport; globalThis.__maxWeaponAttacks = maxWeaponAttacks; globalThis.__combatantStatusText = combatantStatusText; globalThis.__mergeNativeRedCharacter = mergeNativeRedCharacter; globalThis.__weaponRangeCategory = weaponRangeCategory; globalThis.__rangeDv = rangeDv; globalThis.__nativeRedSyncCanCommit = typeof nativeRedSyncCanCommit === "function" ? nativeRedSyncCanCommit : undefined; globalThis.__nativeRedCampaignName = typeof nativeRedCampaignName === "function" ? nativeRedCampaignName : undefined; globalThis.__nativeRedDraftShouldBePreserved = typeof nativeRedDraftShouldBePreserved === "function" ? nativeRedDraftShouldBePreserved : undefined; globalThis.__availableNpcTemplates = typeof availableNpcTemplates === "function" ? availableNpcTemplates : undefined;`, sandbox, { filename: sourcePath });
+
+test("injuries and addictions reopen as separate textarea lines", () => {
+  const value = sandbox.__editorValue(["Первая запись", "Вторая запись"]);
+  assert.equal(value, "Первая запись\nВторая запись");
+  assert.deepEqual(value.split("\n"), ["Первая запись", "Вторая запись"]);
+});
+
+test("missing optional sheet field reopens as an empty value", () => {
+  assert.equal(sandbox.__editorValue(undefined), "");
+});
+
+test("weapon attack count respects ROF but never exceeds two attacks per action", () => {
+  assert.equal(sandbox.__maxWeaponAttacks(1), 1);
+  assert.equal(sandbox.__maxWeaponAttacks(2), 2);
+  assert.equal(sandbox.__maxWeaponAttacks(10), 2);
+});
+
+test("tracked NPC status shows current HP and separate body/head armor", () => {
+  assert.equal(sandbox.__combatantStatusText({
+    isPlayer: false,
+    hp: 11,
+    maxHp: 24,
+    armor: { body: { current: 2 }, head: { current: 4 } },
+  }), "ПЗ 11/24 · ОС Т 2 · Г 4");
+});
+
+test("legacy NPC without tracked HP displays a manual tracking note", () => {
+  assert.equal(sandbox.__combatantStatusText({ isPlayer: false }), "ПЗ не отслеживаются · ОС не отслеживается");
+});
+
+test("character backup exports a versioned wrapper without sharing mutable data", () => {
+  const character = { name: "Мика", role: "Соло", sheet: { weapons: [{ name: "Пистолет", ammo: 6 }] } };
+  const backup = sandbox.__exportCharacter(character);
+  assert.equal(backup.format, "cyberpunk-red-character");
+  assert.equal(backup.version, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(backup.character)), character);
+  backup.character.sheet.weapons[0].ammo = 0;
+  assert.equal(character.sheet.weapons[0].ammo, 6);
+});
+
+test("character import accepts the versioned format and legacy raw character JSON", () => {
+  const character = { name: "Мика", role: "Соло", hp: 0, maxHp: 40 };
+  assert.deepEqual(JSON.parse(JSON.stringify(sandbox.__parseCharacterImport(JSON.stringify({ format: "cyberpunk-red-character", version: 1, character })))), character);
+  assert.deepEqual(JSON.parse(JSON.stringify(sandbox.__parseCharacterImport(JSON.stringify(character)))), character);
+});
+
+test("character import rejects malformed or unsupported backups with clear messages", () => {
+  assert.throws(() => sandbox.__parseCharacterImport("{"), /JSON/i);
+  assert.throws(() => sandbox.__parseCharacterImport(JSON.stringify({ format: "cyberpunk-red-character", version: 9, character: {} })), /верс/i);
+  assert.throws(() => sandbox.__parseCharacterImport(JSON.stringify({ format: "other", version: 1, character: {} })), /формат/i);
+});
+
+test("weapon range category uses native profile before conservative name inference", () => {
+  assert.equal(sandbox.__weaponRangeCategory({ name: "Unknown", nativeKey: "assault.normal:1" }), "assault");
+  assert.equal(sandbox.__weaponRangeCategory({ name: "Тяжёлый пистолет" }), "pistol");
+  assert.equal(sandbox.__weaponRangeCategory({ name: "Оружие" }), "");
+});
+
+test("range DV follows the selected weapon range band and rejects out-of-range shots", () => {
+  assert.equal(sandbox.__rangeDv("pistol", 6), 13);
+  assert.equal(sandbox.__rangeDv("pistol", 7), 15);
+  assert.equal(sandbox.__rangeDv("assault", 26), 13);
+  assert.equal(sandbox.__rangeDv("shotgun-shells", 7), null);
+  assert.equal(sandbox.__rangeDv("unknown", 10), null);
+});
+
+test("range DV covers every supported weapon category and all eight distance bands", () => {
+  const distances = [6, 12, 25, 50, 100, 200, 400, 800];
+  const expected = {
+    pistol: [13, 15, 20, 25, 30, 30, null, null],
+    smg: [15, 13, 15, 20, 25, 25, 30, null],
+    "shotgun-slug": [13, 15, 20, 25, 30, 35, null, null],
+    "shotgun-shells": [13, null, null, null, null, null, null, null],
+    assault: [17, 16, 15, 13, 15, 20, 25, 30],
+    sniper: [30, 25, 25, 20, 15, 16, 17, 20],
+    bow: [15, 13, 15, 17, 20, 22, null, null],
+    "auto-smg": [20, 17, 20, 25, 30, null, null, null],
+    "auto-rifle": [22, 20, 17, 20, 25, null, null, null],
+    "grenade-launcher": [16, 15, 15, 17, 20, 22, 25, null],
+    "rocket-launcher": [17, 16, 15, 15, 20, 20, 25, 30],
+  };
+  for (const [category, values] of Object.entries(expected)) {
+    assert.deepEqual(distances.map((distance) => sandbox.__rangeDv(category, distance)), values, category);
+  }
+  assert.equal(sandbox.__rangeDv("pistol", ""), null);
+  assert.equal(sandbox.__rangeDv("pistol", 801), null);
+});
+
+test("weapon attack dialog offers range category, distance, and editable DV", () => {
+  assert.match(html, /id="weapon-attack-range-category"/);
+  assert.match(html, /id="weapon-attack-distance"/);
+  assert.match(html, /id="weapon-attack-dv-note"/);
+  assert.match(html, /id="weapon-attack-dv"[^>]*type="number"/);
+});
+
+test("scene transcript is above a dedicated composer in the scene markup", () => {
+  const sceneStart = html.indexOf('<section id="scene-section"');
+  const sceneEnd = html.indexOf('</section>', html.indexOf('id="scene-feed"'));
+  const scene = html.slice(sceneStart, sceneEnd);
+  assert.ok(sceneStart >= 0, "scene section exists");
+  assert.ok(scene.indexOf('id="scene-feed"') >= 0, "transcript exists");
+  assert.ok(scene.indexOf('id="scene-feed"') < scene.indexOf('id="action-form"'), "transcript precedes input composer");
+  assert.match(scene, /class="play-panel solo-action-panel scene-composer"/);
+});
+
+test("active scene fills the viewport while transcript scrolls above the fixed composer", () => {
+  assert.match(css, /\.game-view:has\(#scene-section:not\(\[hidden\]\)\)[^{]*\{[^}]*height:\s*100dvh/s);
+  assert.match(css, /#scene-section:not\(\[hidden\]\)[^{]*\{[^}]*display:\s*flex[^}]*padding-bottom:\s*0/s);
+  assert.match(css, /\.scene-feed\s*\{[^}]*flex:\s*1\s+1\s+0[^}]*min-height:\s*0[^}]*max-height:\s*none/s);
+  assert.match(css, /\.scene-composer\s*\{[^}]*flex:\s*0\s+0\s+auto/s);
+  assert.match(css, /\.game-view:has\(#scene-section:not\(\[hidden\]\)\)\s+\.provider-card\[data-page="scene"\]\s*\{[^}]*display:\s*none/s);
+  assert.match(css, /#scene-section:not\(\[hidden\]\)\s*\{[^}]*grid-column:\s*1;[^}]*height:\s*100%/s);
+});
+
+test("initiative dialog exposes reusable NPC templates and saves custom tracker rows", () => {
+  assert.match(html, /id="initiative-template-select"/);
+  assert.match(html, /id="initiative-add-template"/);
+  assert.match(source, /data-save-initiative-template/);
+  assert.match(source, /\/api\/session\/combat\/npc-template/);
+});
+
+test("initiative dialog exposes reusable encounter presets and campaign persistence", () => {
+  assert.match(html, /id="initiative-encounter-select"/);
+  assert.match(html, /id="initiative-load-encounter"/);
+  assert.match(html, /id="initiative-encounter-name"/);
+  assert.match(html, /id="initiative-save-encounter"/);
+  assert.match(source, /function renderEncounterPresetOptions\(\)/);
+  assert.match(source, /function loadEncounterPreset\(\)/);
+  assert.match(source, /async function saveEncounterPreset\(\)/);
+  assert.match(source, /\/api\/session\/combat\/encounter-preset/);
+});
+
+test("campaign backup UI exports and restores a full campaign with replacement warning", () => {
+  assert.match(html, /id="campaign-backup-open"/);
+  assert.match(html, /id="campaign-backup-export"/);
+  assert.match(html, /id="campaign-backup-import"/);
+  assert.match(html, /id="campaign-backup-file"[^>]*type="file"/);
+  assert.match(html, /Восстановление заменит текущую кампанию целиком/);
+  assert.match(source, /function exportCampaignPayload\(session\)/);
+  assert.match(source, /function parseCampaignBackup\(text\)/);
+  assert.match(source, /\/api\/session\/backup\/restore/);
+  assert.match(css, /\.campaign-backup-dialog\s+\.icon-button\s*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px/s);
+});
+
+test("initiative NPC template copies validated combat stats into a new tracker row", () => {
+  assert.match(source, /function npcTemplateValues\(template\)/);
+  assert.match(source, /function addInitiativeNpc\(template = null\)/);
+  assert.match(source, /npcTemplateValues\(template\)/);
+});
+
+test("Danger Gal Judge is available as a Russian NPC template alongside campaign templates", () => {
+  const templatesForCampaign = sandbox.__availableNpcTemplates;
+  assert.equal(typeof templatesForCampaign, "function", "the NPC library includes ready-made references");
+  const templates = templatesForCampaign([]);
+  const judge = templates.find((item) => item.id === "reference-danger-gal-judge");
+  assert.ok(judge, "Judge is available without manually entering combat stats");
+  assert.deepEqual(JSON.parse(JSON.stringify({ name: judge.name, ref: judge.ref, maxHp: judge.maxHp, bodySp: judge.bodySp, headSp: judge.headSp })), {
+    name: "Судья · 6-я улица", ref: 8, maxHp: 40, bodySp: 11, headSp: 7,
+  });
+  assert.match(judge.notes, /Мини-босс/);
+  assert.match(judge.notes, /Источник: Досье Danger Gal, «6-я улица», стр\. 10/);
+  const combined = templatesForCampaign([{ id: "custom-1", name: "Мой охранник", ref: 4, maxHp: 20 }]);
+  assert.ok(combined.some((item) => item.id === "reference-danger-gal-judge"));
+  assert.ok(combined.some((item) => item.id === "custom-1"));
+});
+
+test("Danger Gal Davis Squad NPCs are available in Russian with sourced combat stats", () => {
+  const templates = sandbox.__availableNpcTemplates([]);
+  const byId = new Map(templates.map((item) => [item.id, item]));
+  const expected = [
+    ["reference-danger-gal-coldfire", "Колдфаер · 6-я улица", 8, 45, 13, 11, 11],
+    ["reference-danger-gal-breacher", "Бричер · 6-я улица", 4, 40, 11, 11, 12],
+    ["reference-danger-gal-tuktuk", "Тук!Тук! · 6-я улица", 5, 40, 7, 7, 13],
+    ["reference-danger-gal-sryv", "Срыв · 6-я улица", 4, 30, 7, 7, 14],
+  ];
+  for (const [id, name, ref, maxHp, bodySp, headSp, page] of expected) {
+    const template = byId.get(id);
+    assert.ok(template, `${name} is available as an NPC template`);
+    assert.deepEqual(
+      JSON.parse(JSON.stringify({ name: template.name, ref: template.ref, maxHp: template.maxHp, bodySp: template.bodySp, headSp: template.headSp })),
+      { name, ref, maxHp, bodySp, headSp },
+    );
+    assert.ok(template.notes.includes(`Источник: Досье Danger Gal, «6-я улица», стр. ${page}`));
+  }
+});
+
+test("closing Kuznitsa does not cancel a queued native RED campaign save", () => {
+  const canCommit = sandbox.__nativeRedSyncCanCommit;
+  assert.equal(typeof canCommit, "function", "the sync commit guard is available");
+  assert.equal(canCommit({ dialogOpen: false, characterId: "native-1", activeCharacterId: "native-1", hasSession: true }), true);
+  assert.equal(canCommit({ dialogOpen: false, characterId: "old-id", activeCharacterId: "native-1", hasSession: true }), false);
+  assert.equal(canCommit({ dialogOpen: false, characterId: "native-1", activeCharacterId: "native-1", hasSession: false }), false);
+});
+
+test("native RED campaign save requires and trims the character nickname", () => {
+  const getName = sandbox.__nativeRedCampaignName;
+  assert.equal(typeof getName, "function", "the campaign nickname helper is available");
+  assert.equal(getName({ name: "  Nova  " }), "Nova");
+  assert.equal(getName({ name: "  " }), "");
+  assert.equal(getName(null), "");
+});
+
+test("native RED draft remains available when no campaign character exists", () => {
+  const preserve = sandbox.__nativeRedDraftShouldBePreserved;
+  assert.equal(typeof preserve, "function", "draft preservation helper is available");
+  assert.equal(preserve(null, '{"system":"red"}'), true);
+  assert.equal(preserve({ name: "Existing" }, '{"system":"red"}'), false);
+  assert.equal(preserve(null, ""), false);
+});
+
+test("Kuznitsa host exposes an explicit save-and-return action", () => {
+  assert.match(html, /id="kuznitsa-save-return"/);
+  assert.match(html, /Сохранить[^<]{0,40}в игру/);
+  assert.match(source, /async function saveNativeRedAndReturn\(\)/);
+});
+
+test("missing RED nickname from the sheet returns through the builder to the identity page", () => {
+  const focusName = source.match(/function focusNativeRedName\(\) \{[\s\S]*?\n\}/)?.[0] || "";
+  assert.match(focusName, /searchParams\.set\("builder", "1"\)/);
+  assert.match(focusName, /addEventListener\("load"/);
+  assert.match(kuznitsaSource, /const startAtBuilder = hostParams\.get\('builder'\) === '1'/);
+  assert.match(kuznitsaSource, /return use\(id, selected, startAtBuilder \? 0 : 8\)/);
+});
+
+test("native RED sheet updates campaign fields and preserves legacy structured sheet data", () => {
+  const old = {
+    name: "Old", role: "Техник", hp: 10, maxHp: 20, stats: { INT: 5 }, skills: { "Рукопашный бой": 1 },
+    sheet: { weapons: [{ name: "Старый пистолет" }], gearItems: [{ name: "Аптечка" }], roleAbility: { notes: "оставить" } },
+  };
+  const native = {
+    system: "red", version: 1, name: "Мика", role: "solo", rank: 5,
+    stats: { ИНТ: 6, РЕФ: 8, ЛВК: 6, ТЕХ: 5, КРУТ: 6, ВОЛЯ: 7, УДЧ: 5, СКО: 6, ТЕЛО: 6, ЭМП: 5 },
+    skills: { "Рукопашный бой": 3 }, damage: 2, loss: 4, spentLuck: 1, money: 300, ip: 20, reputation: 2,
+    gear: "Пистолет", implants: "Нейропорт", story: "Биография", notes: "Цель", injuries: "Травма\nЗависимость",
+  };
+  const derived = {
+    hp: 40, current: 38, humanity: 46, luck: 4, ranks: { solo: 5 },
+    gear: { sp: { body: 7, head: 4 }, durability: { body: 11, head: 7 } },
+  };
+  const updated = sandbox.__mergeNativeRedCharacter(old, native, derived, { solo: ["Соло", "Боевое чутьё"] }, [
+    { name: "Рукопашный бой" }, { name: "Скрытность" },
+  ]);
+
+  assert.equal(updated.name, "Мика");
+  assert.equal(updated.role, "Соло");
+  assert.equal(updated.hp, 38);
+  assert.equal(updated.maxHp, 40);
+  assert.equal(updated.humanity, 46);
+  assert.equal(updated.luck, 4);
+  assert.equal(updated.stats.REF, 8);
+  assert.equal(updated.skills["Рукопашный бой"], 3);
+  assert.equal(updated.skills.Скрытность, 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(updated.armor)), {
+    body: { current: 7, max: 11 }, head: { current: 4, max: 7 },
+  });
+  assert.equal(updated.sheet.weapons[0].name, "Старый пистолет");
+  assert.equal(updated.sheet.gearItems[0].name, "Аптечка");
+  assert.equal(updated.sheet.roleAbility.name, "Боевое чутьё");
+  assert.equal(updated.sheet.roleAbility.rank, 5);
+  assert.equal(updated.sheet.eddies, 300);
+  assert.equal(updated.sheet.improvementPoints, 20);
+  assert.equal(updated.gear, "Пистолет");
+  assert.equal(updated.cyberware, "Нейропорт");
+  assert.equal(updated.biography, "Биография");
+  assert.equal(updated.redNative, native);
+});
