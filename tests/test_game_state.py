@@ -41,7 +41,33 @@ class RollDirectiveParsingTests(unittest.TestCase):
     def test_campaign_ending_without_resolution_phase_is_rejected(self):
         text = '[[STATE_UPDATE]]{"phase":"climax","ending":"История закончена."}[[/STATE_UPDATE]]'
         _, proposal = server.parse_campaign_update(text)
-        self.assertIsNone(proposal)
+        self.assertEqual(proposal, {"phase": "climax"})
+
+    def test_bad_optional_field_does_not_discard_valid_campaign_update_fields(self):
+        text = (
+            "Ты находишь адрес.\n"
+            '[[STATE_UPDATE]]{"objective":"Найти Далтона","addClues":["Адрес в Мегабашне H4"],"phase":"epilogue","addContacts":"не список"}[[/STATE_UPDATE]]'
+        )
+        narration, proposal = server.parse_campaign_update(text)
+        self.assertEqual(narration, "Ты находишь адрес.")
+        self.assertEqual(proposal, {"objective": "Найти Далтона", "addClues": ["Адрес в Мегабашне H4"]})
+
+    def test_malformed_items_inside_lists_are_dropped_not_the_whole_proposal(self):
+        text = (
+            "На столе лежат записи.\n"
+            '[[STATE_UPDATE]]{"addClues":["Верный след", 15, ""],"addContacts":[{"name":"Мария","detail":"Валентино"},'
+            '{"name":""},{"detail":"без имени"}]}[[/STATE_UPDATE]]'
+        )
+        _, proposal = server.parse_campaign_update(text)
+        self.assertEqual(proposal, {
+            "addClues": ["Верный след"],
+            "addContacts": [{"name": "Мария", "detail": "Валентино"}],
+        })
+
+    def test_ending_with_invalid_phase_is_dropped_but_other_fields_survive(self):
+        text = '[[STATE_UPDATE]]{"phase":"финал","ending":"Итог","objective":"Уехать из города"}[[/STATE_UPDATE]]'
+        _, proposal = server.parse_campaign_update(text)
+        self.assertEqual(proposal, {"objective": "Уехать из города"})
 
     def test_does_not_create_pending_check_without_exact_directive(self):
         narration, request = parse_roll_directive("Сделай проверку Восприятия против СЛ 15.")
@@ -82,11 +108,12 @@ class GameStateTests(unittest.TestCase):
     def tearDown(self):
         self.store.close()
 
-    def test_new_campaign_starts_with_an_empty_tracker_and_primary_objective(self):
+    def test_new_campaign_starts_with_the_template_tracker(self):
+        expected = server.CAMPAIGN_CATALOG["jacket"]["start"]
         self.assertEqual(self.session["tracker"], {
-            "objective": "Найти памятную куртку",
-            "clues": [],
-            "contacts": [],
+            "objective": expected["objective"],
+            "clues": expected["clues"],
+            "contacts": expected["contacts"],
         })
 
     def test_player_can_manually_update_objective_clue_and_contact(self):
@@ -96,11 +123,10 @@ class GameStateTests(unittest.TestCase):
             "addContacts": [{"name": "Тая", "detail": "Диспетчер у доков"}],
         })
 
-        self.assertEqual(state["tracker"], {
-            "objective": "Найти фиксёра на Кабуки",
-            "clues": ["Встреча после полуночи"],
-            "contacts": [{"name": "Тая", "detail": "Диспетчер у доков"}],
-        })
+        expected = server.CAMPAIGN_CATALOG["jacket"]["start"]
+        self.assertEqual(state["tracker"]["objective"], "Найти фиксёра на Кабуки")
+        self.assertEqual(state["tracker"]["clues"], [*expected["clues"], "Встреча после полуночи"])
+        self.assertEqual(state["tracker"]["contacts"], [*expected["contacts"], {"name": "Тая", "detail": "Диспетчер у доков"}])
 
     def test_legacy_campaign_without_tracker_loads_with_default_tracker(self):
         legacy = self.store.get_state()
@@ -464,17 +490,19 @@ class GameStateTests(unittest.TestCase):
         self.assertEqual(event["text"], "Ты получаешь наводку.")
         self.assertEqual(event["stateProposalStatus"], "pending")
         self.assertEqual(event["stateProposal"]["objective"], "Найти куртку на рынке")
-        self.assertEqual(state["tracker"]["objective"], "Найти памятную куртку")
-        self.assertEqual(state["tracker"]["clues"], [])
+        expected = server.CAMPAIGN_CATALOG["jacket"]["start"]
+        self.assertEqual(state["tracker"]["objective"], expected["objective"])
+        self.assertEqual(state["tracker"]["clues"], expected["clues"])
 
     def test_accepting_campaign_proposal_applies_tracker_changes(self):
         marker = '[[STATE_UPDATE]]{"objective":"Найти куртку на рынке","addClues":["За рынком старый вход"],"addContacts":[{"name":"Вера","detail":"Продавец у восточного навеса"}]}[[/STATE_UPDATE]]'
         self.store.add_gm_reply(f"Ты получаешь наводку.\n{marker}")
         proposal_id = self.store.get_state()["events"][-1]["id"]
         state = self.store.resolve_campaign_update(proposal_id, accept=True)
+        expected = server.CAMPAIGN_CATALOG["jacket"]["start"]
         self.assertEqual(state["tracker"]["objective"], "Найти куртку на рынке")
-        self.assertEqual(state["tracker"]["clues"], ["За рынком старый вход"])
-        self.assertEqual(state["tracker"]["contacts"], [{"name": "Вера", "detail": "Продавец у восточного навеса"}])
+        self.assertEqual(state["tracker"]["clues"], [*expected["clues"], "За рынком старый вход"])
+        self.assertEqual(state["tracker"]["contacts"], [*expected["contacts"], {"name": "Вера", "detail": "Продавец у восточного навеса"}])
         proposal_event = next(event for event in state["events"] if event["id"] == proposal_id)
         self.assertEqual(proposal_event["stateProposalStatus"], "accepted")
 
@@ -733,8 +761,8 @@ class WeaponDamageRollTests(unittest.TestCase):
             server.roll_weapon_damage("2d6/4d6")
 
 
-class KuznitsaStaticAssetTests(unittest.TestCase):
-    def test_shared_night_city_theme_is_served_to_embedded_ui(self):
+class StaticAssetTests(unittest.TestCase):
+    def _serve(self):
         store = GameStore(":memory:")
 
         class GM:
@@ -745,52 +773,43 @@ class KuznitsaStaticAssetTests(unittest.TestCase):
         http_server = HTTPServer(("127.0.0.1", 0), handler)
         thread = threading.Thread(target=http_server.serve_forever, daemon=True)
         thread.start()
-        try:
-            with urlopen(f"http://127.0.0.1:{http_server.server_port}/night-city-theme.css") as response:
-                status = response.status
-                content_type = response.headers.get("Content-Type")
-                body = response.read().decode("utf-8")
-        except HTTPError as error:
-            status = error.code
-            content_type = error.headers.get("Content-Type")
-            body = error.read().decode("utf-8", "replace")
-        finally:
-            http_server.shutdown()
-            http_server.server_close()
-            thread.join(timeout=2)
-            store.close()
+        return store, http_server, thread
 
-        self.assertEqual(status, 200, body)
-        self.assertIn("text/css", content_type)
-        self.assertIn("--nc-amber", body)
-
-    def test_embedded_kuznitsa_entrypoint_is_served(self):
-        store = GameStore(":memory:")
-
-        class GM:
-            def status(self):
-                return {"configured": False}
-
-        handler = type("TestHandler", (Handler,), {"store": store, "gm": GM()})
-        http_server = HTTPServer(("127.0.0.1", 0), handler)
-        thread = threading.Thread(target=http_server.serve_forever, daemon=True)
-        thread.start()
+    def _get(self, path):
+        store, http_server, thread = self._serve()
         try:
             try:
-                with urlopen(f"http://127.0.0.1:{http_server.server_port}/kuznitsa/index.html") as response:
-                    status = response.status
-                    body = response.read().decode("utf-8")
+                with urlopen(f"http://127.0.0.1:{http_server.server_port}{path}") as response:
+                    return response.status, response.headers.get("Content-Type"), response.read()
             except HTTPError as error:
-                status = error.code
-                body = error.read().decode("utf-8", "replace")
+                return error.code, error.headers.get("Content-Type"), error.read()
         finally:
             http_server.shutdown()
             http_server.server_close()
             thread.join(timeout=2)
             store.close()
 
-        self.assertEqual(status, 200, body)
-        self.assertIn("Кузница героев", body)
+    def test_shared_night_city_design_system_is_served(self):
+        status, content_type, body = self._get("/night-city-ui.css")
+        text = body.decode("utf-8", "replace")
+
+        self.assertEqual(status, 200, text[:200])
+        self.assertIn("text/css", content_type)
+        self.assertIn("--nc-yellow", text)
+        self.assertIn("BlenderProBook", text)
+
+    def test_night_city_fonts_are_served(self):
+        status, content_type, body = self._get("/fonts/Oxanium.woff2")
+        self.assertEqual(status, 200)
+        self.assertIn("font/woff2", content_type)
+        self.assertGreater(len(body), 1000)
+
+    def test_embedded_night_city_map_is_served(self):
+        status, content_type, body = self._get("/map/index.html")
+        text = body.decode("utf-8", "replace")
+
+        self.assertEqual(status, 200, text[:200])
+        self.assertIn("text/html", content_type)
 
 
 class CharacterSheetAPITests(unittest.TestCase):
@@ -1513,8 +1532,9 @@ class TrackerProposalAPITests(unittest.TestCase):
             thread.join(timeout=2)
             store.close()
 
+        expected = server.CAMPAIGN_CATALOG["jacket"]["start"]
         self.assertEqual(payload["session"]["tracker"]["objective"], "Найти врача")
-        self.assertEqual(payload["session"]["tracker"]["clues"], ["В клинике Нортсайда"])
+        self.assertEqual(payload["session"]["tracker"]["clues"], [*expected["clues"], "В клинике Нортсайда"])
 
     def test_player_can_reject_tracker_proposal_without_applying_it(self):
         store = GameStore(":memory:")
@@ -1543,8 +1563,9 @@ class TrackerProposalAPITests(unittest.TestCase):
             thread.join(timeout=2)
             store.close()
 
-        self.assertEqual(payload["session"]["tracker"]["objective"], "Найти памятную куртку")
-        self.assertEqual(payload["session"]["tracker"]["clues"], [])
+        expected = server.CAMPAIGN_CATALOG["jacket"]["start"]
+        self.assertEqual(payload["session"]["tracker"]["objective"], expected["objective"])
+        self.assertEqual(payload["session"]["tracker"]["clues"], expected["clues"])
         proposal = next(event for event in payload["session"]["events"] if event["id"] == proposal_id)
         self.assertEqual(proposal["stateProposalStatus"], "rejected")
 
@@ -1602,6 +1623,7 @@ class CampaignBackupAPITests(unittest.TestCase):
         self.store.close()
 
     def test_duplicate_campaign_create_request_id_replays_existing_session(self):
+        self.store.reset_session()
         payload = {"campaignName": "Новый заход", "playerName": "Вика", "scenario": "jacket", "requestId": "create-replay-1"}
         request = Request(
             f"http://127.0.0.1:{self.http_server.server_port}/api/session",

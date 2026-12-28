@@ -7,11 +7,11 @@ from launch_with_hermes import build_hermes_cli_environment, main
 
 
 class HermesEnvBridgeTests(unittest.TestCase):
-    def test_selects_current_hermes_oauth_backend_without_copying_api_keys(self):
+    def test_selects_current_hermes_cheap_backend_without_copying_api_keys(self):
         env = build_hermes_cli_environment({"PATH": "/bin"})
         self.assertEqual(env["AI_BACKEND"], "hermes-cli")
-        self.assertEqual(env["HERMES_GM_PROVIDER"], "openai-codex")
-        self.assertEqual(env["HERMES_GM_MODEL"], "gpt-6-luna")
+        self.assertEqual(env["HERMES_GM_PROVIDER"], "openkodo")
+        self.assertEqual(env["HERMES_GM_MODEL"], "deepseek-v4.1-flash-1214")
         self.assertNotIn("AI_API_KEY", env)
         self.assertEqual(env["PATH"], "/bin")
 
@@ -31,7 +31,7 @@ class HermesEnvBridgeTests(unittest.TestCase):
             self.assertTrue(command[1].endswith("server.py"))
             self.assertEqual(command[-2:], ["--port", "18773"])
             self.assertEqual(run.call_args.kwargs["env"]["AI_BACKEND"], "hermes-cli")
-            self.assertEqual(run.call_args.kwargs["env"]["HERMES_GM_MODEL"], "gpt-6-luna")
+            self.assertEqual(run.call_args.kwargs["env"]["HERMES_GM_MODEL"], "deepseek-v4.1-flash-1214")
             self.assertNotIn("AI_API_KEY", run.call_args.kwargs["env"])
             execvpe.assert_not_called()
         finally:

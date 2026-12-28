@@ -7,8 +7,8 @@ from pathlib import Path
 from typing import Mapping
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_PROVIDER = "openai-codex"
-DEFAULT_MODEL = "gpt-6-luna"
+DEFAULT_PROVIDER = "openkodo"
+DEFAULT_MODEL = "deepseek-v4.1-flash-1214"
 
 
 def build_hermes_cli_environment(inherited: Mapping[str, str]) -> dict[str, str]:

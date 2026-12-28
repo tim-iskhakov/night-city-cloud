@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#111319" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <meta name="description" content="Unofficial interactive map of Night City for Cyberpunk RED 2045: points of interest, districts, transit lines, and route planning." />
+    <style>
+      html { background: #111319; color: #f2f2f5; }
+      .map-panel[inert] { visibility: hidden; }
+    </style>
+    <title>n0lavar’s Interactive Map</title>
+    <script type="module" crossorigin src="./assets/index-BGV4Lk0k.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/openlayers-8cMx0Qhx.js">
+    <link rel="stylesheet" crossorigin href="./assets/openlayers-BtPuoxOl.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-HJXCp3iK.css">
+  </head>
+  <body>
+    <p id="map-startup" class="map-startup" role="status">Loading map…</p>
+    <noscript><style>#map-startup { display: none; }</style><p class="map-startup">This map requires JavaScript.</p></noscript>
+    <main class="map-panel" inert>
+      <div id="map" class="map" tabindex="0" role="region"></div>
+      <header class="toolbar">
+        <h1 id="map-heading">
+          <strong id="map-title"></strong>
+          <span id="map-subtitle"></span>
+        </h1>
+        <div class="toolbar-settings">
+          <span id="location-count" class="location-count"></span>
+          <select id="language" data-preference-key="night-city-language">
+            <option value="en" lang="en"></option>
+            <option value="ru" lang="ru"></option>
+            <option value="upload"></option>
+          </select>
+          <input hidden id="locale-file" type="file" accept=".json,application/json">
+        </div>
+        <div class="map-controls" role="group">
+          <button id="zoom-in" type="button">+</button>
+          <button id="zoom-out" type="button">−</button>
+          <button id="fit-map" type="button"></button>
+        </div>
+      </header>
+      <div class="map-menus">
+        <details id="location-filters" class="location-filters map-menu" hidden>
+          <summary><span id="filter-heading"></span><span id="active-filter-count" hidden></span></summary>
+          <button id="reset-filters" type="button"></button>
+          <div class="filter-body">
+            <div id="filters-disabled" hidden></div>
+            <div class="map-menu-group location-search-group">
+              <label for="location-search" id="location-search-label"></label>
+              <div class="filter-search">
+                <input id="location-search" type="search" autocomplete="off" />
+                <button type="button"></button>
+              </div>
+              <div id="search-results" hidden>
+                <p id="search-status" class="search-status" role="status"></p>
+                <ul id="search-list" class="search-list"></ul>
+              </div>
+            </div>
+            <details id="tag-filters" class="filter-options map-menu-group">
+              <summary id="tag-filter-heading"></summary>
+              <div class="filter-options-body">
+                <fieldset id="tag-match" class="tag-match">
+                  <legend id="tag-match-label"></legend>
+                  <label><input id="tag-match-any" type="radio" name="tag-match" checked /> <span id="tag-match-any-label"></span></label>
+                  <label><input id="tag-match-all" type="radio" name="tag-match" /> <span id="tag-match-all-label"></span></label>
+                </fieldset>
+                <div class="filter-search">
+                  <input id="tag-search" type="search" autocomplete="off" />
+                  <button type="button"></button>
+                </div>
+                <ul id="tag-options" class="filter-choices tag-tree" aria-labelledby="tag-filter-heading"></ul>
+              </div>
+            </details>
+            <details id="source-filters" class="filter-options map-menu-group">
+              <summary id="source-filter-heading"></summary>
+              <div id="source-options" class="filter-choices filter-options-body"></div>
+            </details>
+          </div>
+        </details>
+        <details id="map-view" class="map-menu" hidden>
+          <summary id="view-heading"></summary>
+          <div class="filter-body filter-choices">
+            <div class="map-menu-group">
+              <label><input id="show-gm-information" type="checkbox" /> <span id="show-gm-information-label"></span></label>
+            </div>
+            <div class="map-menu-group">
+              <label><input id="show-locations" type="checkbox" checked /> <span id="show-locations-label"></span></label>
+              <label><input id="show-districts" type="checkbox" /> <span id="show-districts-label"></span></label>
+              <label><input id="show-street-names" type="checkbox" /> <span id="show-street-names-label"></span></label>
+              <div class="transit-controls">
+                <label><input id="show-transit" type="checkbox" checked /> <span id="show-transit-label"></span></label>
+                <button id="show-transit-stops" type="button"></button>
+              </div>
+            </div>
+          </div>
+        </details>
+        <details id="gps" class="map-menu" hidden>
+          <summary id="gps-heading"></summary>
+          <div class="filter-body gps-body">
+            <div class="gps-endpoint">
+              <label for="gps-from" id="gps-from-label"></label>
+              <div class="gps-input-row">
+                <div class="filter-search">
+                  <input id="gps-from" type="search" autocomplete="off" aria-controls="gps-from-results" />
+                  <button type="button" id="gps-clear-from"></button>
+                </div>
+                <button type="button" id="gps-pick-from" aria-pressed="false"></button>
+              </div>
+              <ul id="gps-from-results" class="search-list" hidden></ul>
+            </div>
+            <div class="gps-endpoint">
+              <label for="gps-to" id="gps-to-label"></label>
+              <div class="gps-input-row">
+                <div class="filter-search">
+                  <input id="gps-to" type="search" autocomplete="off" aria-controls="gps-to-results" />
+                  <button type="button" id="gps-clear-to"></button>
+                </div>
+                <button type="button" id="gps-pick-to" aria-pressed="false"></button>
+              </div>
+              <ul id="gps-to-results" class="search-list" hidden></ul>
+            </div>
+            <p id="gps-status" class="search-status" role="status"></p>
+            <div class="gps-options" hidden>
+              <label for="gps-mode" id="gps-mode-label"></label>
+              <select id="gps-mode" data-deferred></select>
+              <div class="gps-local-routes" hidden>
+                <label for="gps-local-route" id="gps-local-route-label"></label>
+                <select id="gps-local-route" data-deferred></select>
+              </div>
+              <label class="gps-monorail">
+                <input id="gps-monorail" type="checkbox" autocomplete="off" />
+                <span id="gps-monorail-label"></span>
+              </label>
+              <div class="gps-taxis" hidden>
+                <label for="gps-taxi" id="gps-taxi-label"></label>
+                <select id="gps-taxi" data-deferred></select>
+              </div>
+              <p id="gps-total" aria-live="polite"></p>
+              <ol id="gps-legs"></ol>
+              <details id="gps-stops" hidden>
+                <summary id="gps-stops-label"></summary>
+                <ol id="gps-stop-list"></ol>
+              </details>
+            </div>
+            <button type="button" id="gps-reset" hidden></button>
+          </div>
+        </details>
+      </div>
+      <aside id="location-details" class="location-details" hidden>
+        <button id="close-details" class="close-details" type="button">×</button>
+        <div id="location-records" class="location-records"></div>
+      </aside>
+      <div class="map-links">
+        <a href="https://github.com/n0lavar/interactive_map_night_city_2045" data-analytics="github_click" target="_blank" rel="noopener">
+          GitHub
+        </a>
+        <a href="https://github.com/n0lavar/interactive_map_night_city_2045#license" data-analytics="license_click" target="_blank" rel="noopener">
+          <span id="license-label"></span>
+        </a>
+        <details id="donate" class="donate">
+          <summary>
+            <svg class="donate-heart" aria-hidden="true" viewBox="-10 -10 20 20" width="16" height="16">
+              <path id="donate-heart-shape" d="M0 8L-7 1C-13 -6 -5 -12 0 -6C5 -12 13 -6 7 1Z"/>
+              <use href="#donate-heart-shape" opacity="0"/>
+            </svg>
+            <span id="donate-label"></span>
+          </summary>
+          <div class="donate-links">
+            <p><span id="support-intro"></span> <a id="support-projects" href="https://github.com/n0lavar" data-analytics="github_profile_click" target="_blank" rel="noopener"></a>.</p>
+            <a href="https://www.patreon.com/cw/n0lavar/membership" data-analytics="donate_patreon" target="_blank" rel="noopener">
+              <img src="https://img.shields.io/badge/Patreon-F96854?logo=patreon&amp;logoColor=white" alt="Patreon" width="71" height="20" />
+            </a>
+            <a href="https://buymeacoffee.com/n0lavar" data-analytics="donate_buymeacoffee" target="_blank" rel="noopener">
+              <img src="https://raw.githubusercontent.com/pachadotdev/buymeacoffee-badges/main/bmc-black.svg" alt="Buy Me a Coffee" height="20" />
+            </a>
+            <a href="https://boosty.to/n0lavar" data-analytics="donate_boosty" target="_blank" rel="noopener">
+              <img src="https://img.shields.io/badge/Boosty-F15F2C?logo=boosty&amp;logoColor=white" alt="Boosty" width="65" height="20" />
+            </a>
+          </div>
+        </details>
+      </div>
+    </main>
+  </body>
+</html>

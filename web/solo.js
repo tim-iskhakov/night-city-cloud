@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const app = { session: null, ai: { configured: false }, busy: false, lastToast: 0, skillCatalog: [], characterPresets: null, activeView: null, characterPresetApplied: false, nativeCharacterId: null, nativeSaveTimer: 0, nativeSavePromise: Promise.resolve(), pendingTurnRequestId: null, pendingTurnFingerprint: null, pendingRollRequestId: null, pendingRollFingerprint: null, pendingAttackRequestId: null, pendingAttackFingerprint: null, pendingSessionRequestId: null, pendingSessionFingerprint: null };
+const app = { session: null, ai: { configured: false }, busy: false, lastToast: 0, skillCatalog: [], characterPresets: null, catalog: [], campaigns: [], activeCampaignId: null, rulesDigest: null, selectedCampaignId: null, mapLoaded: false, activeView: null, characterPresetApplied: false, nativeCharacterId: null, nativeSaveTimer: 0, nativeSavePromise: Promise.resolve(), pendingTurnRequestId: null, pendingTurnFingerprint: null, pendingRollRequestId: null, pendingRollFingerprint: null, pendingAttackRequestId: null, pendingAttackFingerprint: null, pendingSessionRequestId: null, pendingSessionFingerprint: null };
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
@@ -288,9 +288,9 @@ function renderAIStatus() {
   $("provider-status").textContent = statusText(ai);
   $("provider-copy").textContent = ai.configured
     ? `Подключена модель ${ai.model}. Запросы к ведущему отправляются с сервера.`
-    : "Ответы не имитируются. Настрой OpenAI-compatible endpoint на сервере, чтобы начать диалог.";
+    : "Ответы не имитируются. Запусти игру через launch_with_hermes.py, чтобы подключить модель Hermes.";
   $("ai-status-title").textContent = ai.configured ? `ИИ-мастер подключён · ${ai.model}` : "ИИ-мастер пока не подключён";
-  $("ai-status-message").textContent = ai.message || "Задай AI_BASE_URL и AI_MODEL серверу; API-ключ остаётся на сервере.";
+  $("ai-status-message").textContent = ai.message || "Запусти игру через launch_with_hermes.py, чтобы подключить модель Hermes.";
   $("ai-status").classList.toggle("ai-ready", Boolean(ai.configured));
   $("start-ai-message").classList.toggle("is-ready", Boolean(ai.configured));
 }
@@ -349,6 +349,7 @@ function renderPendingRoll() {
     banner.textContent = "";
     skillSelect.disabled = false;
     statSelect.disabled = false;
+    $("roll-target").disabled = false;
     button.innerHTML = '<span aria-hidden="true">◈</span> Бросить и записать';
     updateRollSkillPreview();
     return;
@@ -368,6 +369,7 @@ function renderPendingRoll() {
   }
   skillSelect.disabled = true;
   statSelect.disabled = true;
+  $("roll-target").disabled = true;
   const hasSavedRanks = Boolean(definition && app.session?.character?.skills && Object.prototype.hasOwnProperty.call(app.session.character.skills, definition.name));
   const rankHint = hasSavedRanks ? "Ранг взят из листа." : "Ранг не сохранён в листе — проверь или введи его вручную.";
   banner.textContent = `ИИ-мастер ждёт проверку «${skillName}» · ${STAT_LABELS[statSelect.value] || statSelect.value} · СЛ ${request.target}. ${rankHint} После броска результат уйдёт ему автоматически.`;
@@ -709,6 +711,37 @@ function renderCharacter(character) {
   $("armor-head-status").textContent = `${armor.head?.current ?? 0} / ${armor.head?.max ?? 0}`;
   updateRollSkillPreview();
 }
+function renderPhaseTrack(lifecycle = app.session?.lifecycle) {
+  const container = $("phase-track");
+  if (!container) return;
+  const order = ["hook", "investigation", "climax", "resolution"];
+  const current = order.indexOf(lifecycle?.phase || "hook");
+  container.innerHTML = order.map((phase, index) => {
+    const cls = index < current ? "is-done" : index === current ? "is-current" : "";
+    return `<span class="phase-step ${cls}">${CAMPAIGN_PHASE_LABEL[phase]}</span>`;
+  }).join("");
+}
+function renderGmMemory(session = app.session) {
+  const list = $("gm-memory-list");
+  const empty = $("gm-memory-empty");
+  if (!list || !empty) return;
+  const facts = Array.isArray(session?.memory?.facts) ? session.memory.facts : [];
+  list.innerHTML = facts.map((fact) => `<li>${escapeHtml(fact)}</li>`).join("");
+  list.hidden = facts.length === 0;
+  empty.hidden = facts.length > 0;
+}
+function renderRulesDigest() {
+  const body = $("rules-body");
+  if (!body) return;
+  const sections = app.rulesDigest?.sections || [];
+  if (!sections.length) { body.innerHTML = '<p class="panel-note">Справочник пока пуст.</p>'; return; }
+  body.innerHTML = sections.map((section, index) => `<section><span class="rule-number">${String(index + 1).padStart(2, "0")}</span><div><h3>${escapeHtml(section.title)}</h3><p>${escapeHtml(section.summary)}</p>${Array.isArray(section.points) && section.points.length ? `<ul>${section.points.map((point) => `<li>${escapeHtml(point)}</li>`).join("")}</ul>` : ""}<small>${escapeHtml(section.pages || "")}</small></div></section>`).join("") + '<div class="rules-caveat">Справочник — краткая выжимка правил. Полные формулировки смотри в «Основной книге правил Cyberpunk RED v1.3».</div>';
+}
+function openMapDialog() {
+  const frame = $("map-frame");
+  if (frame && !app.mapLoaded) { frame.src = "/map/index.html"; app.mapLoaded = true; }
+  $("map-dialog").showModal();
+}
 function renderTracker(session = app.session) {
   const tracker = session?.tracker || { objective: "Найти памятную куртку", clues: [], contacts: [] };
   const lifecycle = session?.lifecycle || { status: "active", phase: "hook", endingSummary: "" };
@@ -725,6 +758,8 @@ function renderTracker(session = app.session) {
   $("tracker-contacts").innerHTML = contacts.length
     ? contacts.map((contact) => `<li><span class="tracker-contact-name">${escapeHtml(contact?.name || "Контакт")}</span>${contact?.detail ? ` <span class="tracker-contact-detail">— ${escapeHtml(contact.detail)}</span>` : ""}</li>`).join("")
     : '<li class="tracker-empty">Контактов пока нет.</li>';
+  renderPhaseTrack(lifecycle);
+  renderGmMemory(session);
   const proposals = (session?.events || []).filter((event) => event.kind === "gm" && event.stateProposalStatus === "pending" && event.stateProposal);
   const container = $("tracker-proposals");
   container.hidden = proposals.length === 0;
@@ -892,6 +927,11 @@ function renderSession() {
   $("scene-state").innerHTML = `<i></i> ${completed ? "АРКА ЗАВЕРШЕНА" : phaseLabel.toLocaleUpperCase("ru-RU")}`;
   $("scene-state").classList.toggle("is-complete", completed);
   $("nav-name").textContent = app.session.playerName;
+  $("nav-campaign-title").textContent = (app.session.campaignName || "").toUpperCase();
+  const campaignTemplate = (app.catalog || []).find((item) => item.id === app.session.scenario);
+  $("nav-campaign-meta").textContent = campaignTemplate
+    ? `${campaignTemplate.difficulty} · ${campaignTemplate.lengthLabel}`.toUpperCase()
+    : String(app.session.scenario || "").toUpperCase();
   $("nav-avatar").textContent = app.session.playerName.slice(0, 2).toUpperCase();
   renderCharacter(app.session.character);
   renderInitiative(app.session.combat);
@@ -920,19 +960,109 @@ async function loadState() {
   const result = await api("/api/session");
   app.skillCatalog = Array.isArray(result.skillCatalog) ? result.skillCatalog : [];
   app.characterPresets = result.characterPresets || null;
+  app.catalog = Array.isArray(result.catalog) ? result.catalog : [];
+  app.campaigns = Array.isArray(result.campaigns) ? result.campaigns : [];
+  app.activeCampaignId = result.activeCampaignId || null;
+  app.rulesDigest = result.rulesDigest || null;
+  if (!app.selectedCampaignId && app.catalog.length) app.selectedCampaignId = app.catalog[0].id;
   renderRollSkillOptions();
+  renderRulesDigest();
   app.ai = result.ai || { configured: false };
   renderAIStatus();
+  renderCampaignPicker();
+  renderSavedCampaigns();
   if (result.session) showSession(result.session);
   else showStart();
 }
+function selectedCampaign() {
+  return app.catalog.find((item) => item.id === app.selectedCampaignId) || app.catalog[0] || null;
+}
+function renderCampaignPicker() {
+  const grid = $("campaign-grid");
+  if (!grid) return;
+  const catalog = app.catalog || [];
+  $("campaign-count").textContent = catalog.length ? `${catalog.length} ${catalog.length === 1 ? "кампания" : "кампании"}` : "";
+  if (!catalog.length) {
+    grid.innerHTML = '<p class="panel-note">Каталог кампаний пуст. Проверь папку data/campaigns на сервере.</p>';
+    $("campaign-selected").hidden = true;
+    return;
+  }
+  if (!app.selectedCampaignId || !catalog.some((item) => item.id === app.selectedCampaignId)) {
+    app.selectedCampaignId = catalog[0].id;
+  }
+  grid.innerHTML = catalog.map((item) => {
+    const active = item.id === app.selectedCampaignId;
+    return `<button type="button" class="campaign-card" data-campaign-select="${escapeHtml(item.id)}" aria-pressed="${active}" style="--campaign-accent:${escapeHtml(item.accent)}"><span class="campaign-card-sub">${escapeHtml(item.subtitle)}</span><span class="campaign-card-title">${escapeHtml(item.title)}</span><span class="campaign-card-tagline">${escapeHtml(item.tagline)}</span><span class="campaign-meta-row"><span class="campaign-tag accent">${escapeHtml(item.difficulty)}</span><span class="campaign-tag">${escapeHtml(item.lengthLabel)}</span>${(item.tags || []).map((tag) => `<span class="campaign-tag">${escapeHtml(tag)}</span>`).join("")}</span></button>`;
+  }).join("");
+  const campaign = selectedCampaign();
+  const summary = $("campaign-selected");
+  if (campaign) {
+    summary.hidden = false;
+    summary.innerHTML = `<h3>${escapeHtml(campaign.title)}</h3><p class="panel-note">${escapeHtml(campaign.summary)}</p><p class="panel-note">${escapeHtml(campaign.playerBrief)}</p><p class="panel-note">Стартовая сцена: «${escapeHtml(campaign.openingTitle)}» · финалов: ${escapeHtml(campaign.endingsCount)} · ${escapeHtml(campaign.source)}</p>`;
+  }
+  const nameInput = $("solo-campaign-name");
+  if (campaign && nameInput && !nameInput.dataset.touched) nameInput.value = campaign.title;
+}
+function selectCampaign(campaignId) {
+  if (!app.catalog.some((item) => item.id === campaignId)) return;
+  app.selectedCampaignId = campaignId;
+  const nameInput = $("solo-campaign-name");
+  if (nameInput && !nameInput.dataset.touched) nameInput.value = selectedCampaign()?.title || nameInput.value;
+  renderCampaignPicker();
+}
+function renderSavedCampaigns() {
+  const section = $("saved-campaigns-section");
+  const list = $("saved-campaigns");
+  if (!section || !list) return;
+  const campaigns = app.campaigns || [];
+  section.hidden = campaigns.length === 0;
+  list.innerHTML = campaigns.map((item) => {
+    const phase = CAMPAIGN_PHASE_LABEL[item.phase] || item.phase;
+    const status = item.status === "completed" ? '<span class="saved-badge done">ЗАВЕРШЕНА</span>' : "";
+    const active = item.active ? '<span class="saved-badge">АКТИВНАЯ</span>' : "";
+    const meta = [item.templateTitle || item.scenario, item.characterName ? `герой: ${item.characterName}` : "без персонажа", phase, `${item.eventCount} записей`].join(" · ");
+    return `<article class="saved-campaign${item.active ? " is-active" : ""}" data-saved-campaign="${escapeHtml(item.id)}"><div class="saved-campaign-top"><span class="saved-campaign-title">${escapeHtml(item.campaignName)}</span><span>${active}${status}</span></div><div class="saved-campaign-meta">${escapeHtml(meta)}</div><div class="saved-campaign-actions"><button class="button button-primary" type="button" data-activate-campaign="${escapeHtml(item.id)}">${item.active ? "Открыть" : "Продолжить"}</button><button class="button button-quiet" type="button" data-delete-campaign="${escapeHtml(item.id)}">Удалить</button></div></article>`;
+  }).join("");
+}
+async function refreshCampaigns() {
+  const data = await api("/api/campaigns");
+  app.campaigns = Array.isArray(data.campaigns) ? data.campaigns : [];
+  app.activeCampaignId = data.activeCampaignId || null;
+  renderSavedCampaigns();
+}
+async function activateCampaign(campaignId) {
+  try {
+    const result = await api(`/api/campaigns/${encodeURIComponent(campaignId)}/activate`, { method: "POST", body: "{}" });
+    app.campaigns = result.campaigns || app.campaigns;
+    app.activeCampaignId = result.session?.id || campaignId;
+    app.ai = result.ai || app.ai;
+    app.activeView = null;
+    showSession(result.session);
+    showToast("Кампания открыта. Играем.");
+  } catch (error) { showToast(error.message, true); }
+}
+async function deleteCampaign(campaignId) {
+  const item = (app.campaigns || []).find((entry) => entry.id === campaignId);
+  const label = item?.campaignName ? `«${item.campaignName}»` : "эту кампанию";
+  if (!window.confirm(`Удалить ${label}? Журнал и персонаж этой кампании будут потеряны.`)) return;
+  try {
+    const result = await api(`/api/campaigns/${encodeURIComponent(campaignId)}/delete`, { method: "POST", body: "{}" });
+    app.campaigns = result.campaigns || [];
+    if (result.session) { app.ai = result.ai || app.ai; showSession(result.session); }
+    else { showStart(); await refreshCampaigns().catch(() => {}); }
+    renderSavedCampaigns();
+    showToast("Кампания удалена.");
+  } catch (error) { showToast(error.message, true); }
+}
 async function startSession(event) {
   event.preventDefault();
-  const button = event.submitter;
+  const button = event.submitter || $("solo-start-submit");
+  const campaign = selectedCampaign();
+  if (!campaign) { showToast("В каталоге нет доступных кампаний.", true); return; }
   const createPayload = {
-    playerName: $("solo-player-name").value.trim(),
-    campaignName: $("solo-campaign-name").value.trim(),
-    scenario: "jacket",
+    playerName: $("solo-player-name").value.trim() || "Игрок",
+    campaignName: $("solo-campaign-name").value.trim() || campaign.title,
+    scenario: campaign.id,
   };
   const fingerprint = JSON.stringify(createPayload);
   if (app.pendingSessionFingerprint !== fingerprint) {
@@ -941,14 +1071,16 @@ async function startSession(event) {
   }
   button.disabled = true;
   try {
-    const result = await api("/api/session", { method: "POST", body: JSON.stringify({ ...createPayload, requestId: app.pendingSessionRequestId }) });
+    const result = await api("/api/campaigns", { method: "POST", body: JSON.stringify({ ...createPayload, requestId: app.pendingSessionRequestId }) });
     app.pendingSessionRequestId = null;
     app.pendingSessionFingerprint = null;
     app.pendingTurnRequestId = null;
     app.pendingTurnFingerprint = null;
     app.ai = result.ai || { configured: false };
+    app.campaigns = result.campaigns || app.campaigns;
+    app.activeCampaignId = result.session?.id || null;
     showSession(result.session);
-    showToast(result.replayed ? "Запрос уже обработан — существующая кампания восстановлена." : "Кампания сохранена. Создай персонажа, чтобы сделать первый ход.");
+    showToast(result.replayed ? "Запрос уже обработан — кампания восстановлена." : "Кампания начата. Создай персонажа, чтобы сделать первый ход.");
   } catch (error) {
     if (error.body?.session) {
       app.pendingSessionRequestId = null;
@@ -1160,33 +1292,20 @@ function applyCharacterPreset(role, variant = 6) {
 }
 function openCharacterDialog() {
   const character = app.session?.character;
-  const dialog = $("kuznitsa-dialog");
-  const frame = $("kuznitsa-frame");
-  try {
-    const storedId = localStorage.getItem("nightcity.nativeCharacterId");
-    const characterId = character && app.nativeCharacterId ? app.nativeCharacterId : (storedId || crypto.randomUUID());
-    app.nativeCharacterId = characterId;
-    localStorage.setItem("nightcity.nativeCharacterId", characterId);
-    const nativeKey = `forge24.v1.${characterId}`;
-    const storedNative = localStorage.getItem(nativeKey);
-    if (character?.redNative) {
-      localStorage.setItem(nativeKey, JSON.stringify(character.redNative));
-      localStorage.removeItem("nightcity.legacy");
-    } else if (character) {
-      localStorage.removeItem(nativeKey);
-      localStorage.setItem("nightcity.legacy", JSON.stringify(character));
-    } else {
-      if (!nativeRedDraftShouldBePreserved(character, storedNative)) localStorage.removeItem(nativeKey);
-      localStorage.removeItem("nightcity.legacy");
-    }
-    localStorage.setItem("forge24.v1.active", characterId);
-    localStorage.setItem("forge24.v1.last.red", characterId);
-    localStorage.setItem("forge24.v1.system", "red");
-    frame.src = `/kuznitsa/index.html?nightCity=1&character=${encodeURIComponent(characterId)}&host=${Date.now()}`;
-    dialog.showModal();
-  } catch (error) {
-    showToast(`Не удалось открыть конструктор: ${error.message}`, true);
-  }
+  $("character-dialog-title").textContent = character ? "Лист персонажа" : "Создать персонажа";
+  $("character-template").value = "";
+  $("character-template-status").textContent = "Выбор роли заполнит ХАР, ПЗ, ЧЕЛ, Удачу и ранги 20 стартовых навыков.";
+  $("character-name").value = character?.name || "";
+  $("character-role").value = character?.role || "Соло";
+  $("character-hp").value = character?.hp ?? 35;
+  $("character-max-hp").value = character?.maxHp ?? 35;
+  $("character-humanity").value = character?.humanity ?? 60;
+  $("character-luck").value = character?.luck ?? 6;
+  document.querySelectorAll("[data-stat]").forEach((input) => { input.value = character?.stats?.[input.dataset.stat] ?? 5; });
+  renderSkillEditor(character);
+  ensureCharacterExtraFields(character);
+  app.characterPresetApplied = false;
+  $("character-dialog").showModal();
 }
 function nativeRedSyncCanCommit({ characterId, activeCharacterId, hasSession }) {
   return Boolean(characterId && characterId === activeCharacterId && hasSession);
@@ -1196,102 +1315,6 @@ function nativeRedCampaignName(native) {
 }
 function nativeRedDraftShouldBePreserved(character, storedValue) {
   return !character && Boolean(storedValue);
-}
-async function persistNativeRedCharacter(characterId, rawValue) {
-  if (!rawValue || !nativeRedSyncCanCommit({ characterId, activeCharacterId: app.nativeCharacterId, hasSession: Boolean(app.session) })) return false;
-  const { readRed, calculateRed, roles } = await import("/kuznitsa/red.js");
-  const [combatTools, bridge] = await Promise.all([
-    import("/kuznitsa/red-ammo.js"),
-    import("/kuznitsa/night-city-bridge.mjs"),
-  ]);
-  const native = readRed(JSON.parse(rawValue));
-  const name = nativeRedCampaignName(native);
-  if (!name) return false;
-  native.name = name;
-  const derived = calculateRed(native);
-  const character = mergeNativeRedCharacter(app.session.character, native, derived, roles, app.skillCatalog);
-  character.sheet.weapons = bridge.mapNativeRedWeapons(native, derived, combatTools, character.sheet.weapons);
-  const result = await api("/api/session/character", { method: "POST", body: JSON.stringify({ character }) });
-  if (!nativeRedSyncCanCommit({ characterId, activeCharacterId: app.nativeCharacterId, hasSession: Boolean(app.session) })) return false;
-  app.session = result.session;
-  renderSession();
-  return true;
-}
-function focusNativeRedName() {
-  try {
-    const frame = $("kuznitsa-frame");
-    const url = new URL(frame.src);
-    url.searchParams.set("builder", "1");
-    url.searchParams.set("host", String(Date.now()));
-    frame.addEventListener("load", () => {
-      const input = frame.contentDocument?.querySelector('[data-text="name"]');
-      input?.focus();
-      input?.scrollIntoView?.({ block: "center" });
-    }, { once: true });
-    frame.src = url.toString();
-  } catch { /* The same-origin sheet is still accessible after its first render. */ }
-}
-async function saveNativeRedAndReturn() {
-  const characterId = app.nativeCharacterId;
-  const nativeKey = `forge24.v1.${characterId}`;
-  const rawValue = localStorage.getItem(nativeKey);
-  if (!rawValue) {
-    showToast("Лист пока не найден. Оставь Кузницу открытой и попробуй ещё раз.", true);
-    return false;
-  }
-  try {
-    const { readRed } = await import("/kuznitsa/red.js");
-    const native = readRed(JSON.parse(rawValue));
-    if (!nativeRedCampaignName(native)) {
-      focusNativeRedName();
-      showToast("Укажи прозвище персонажа — без него лист не попадёт в кампанию.", true);
-      return false;
-    }
-    const button = $("kuznitsa-save-return");
-    button.disabled = true;
-    button.textContent = "Сохраняю…";
-    window.clearTimeout(app.nativeSaveTimer);
-    app.nativeSavePromise = app.nativeSavePromise.catch(() => {}).then(() =>
-      persistNativeRedCharacter(characterId, localStorage.getItem(nativeKey) || rawValue));
-    const saved = await app.nativeSavePromise;
-    if (!saved) {
-      focusNativeRedName();
-      showToast("Не удалось сохранить лист. Проверь прозвище и попробуй снова.", true);
-      return false;
-    }
-    $("kuznitsa-dialog").close();
-    setActiveView("scene");
-    showToast("Персонаж сохранён в кампанию. Можно играть.");
-    return true;
-  } catch (error) {
-    showToast(`Не удалось сохранить персонажа: ${error.message}`, true);
-    return false;
-  } finally {
-    const button = $("kuznitsa-save-return");
-    if (button) {
-      button.disabled = false;
-      button.textContent = "Сохранить и в игру";
-    }
-  }
-}
-function queueNativeRedSync(characterId, rawValue) {
-  if (!rawValue || !nativeRedSyncCanCommit({ characterId, activeCharacterId: app.nativeCharacterId, hasSession: Boolean(app.session) })) return;
-  window.clearTimeout(app.nativeSaveTimer);
-  app.nativeSaveTimer = window.setTimeout(() => {
-    const value = rawValue;
-    app.nativeSavePromise = app.nativeSavePromise.catch(() => {}).then(async () => {
-      if (!nativeRedSyncCanCommit({ characterId, activeCharacterId: app.nativeCharacterId, hasSession: Boolean(app.session) })) return;
-      try {
-        if (await persistNativeRedCharacter(characterId, value)) showToast("Лист Cyberpunk RED сохранён в кампанию.");
-      } catch (error) {
-        showToast(`Не удалось синхронизировать лист: ${error.message}`, true);
-      }
-    });
-  }, 250);
-}
-function handleNativeRedStorage(event) {
-  if (event.key !== `forge24.v1.${app.nativeCharacterId}` || !event.newValue) return;
-  queueNativeRedSync(app.nativeCharacterId, event.newValue);
 }
 async function saveCharacter(event) {
   event.preventDefault();
@@ -1577,12 +1600,8 @@ async function saveArmor(event) {
   if (result) $("armor-dialog").close();
 }
 async function newCampaign() {
-  if (!window.confirm("Удалить текущую локальную кампанию и начать заново?")) return;
-  try {
-    await api("/api/session/reset", { method: "POST", body: "{}" });
-    showStart();
-    showToast("Сохранённая кампания удалена.");
-  } catch (error) { showToast(error.message, true); }
+  showStart();
+  try { await refreshCampaigns(); } catch (error) { showToast(error.message, true); }
 }
 function init() {
   $("solo-start-form").addEventListener("submit", startSession);
@@ -1619,12 +1638,6 @@ function init() {
   $("create-character").addEventListener("click", openCharacterDialog);
   $("edit-character").addEventListener("click", openCharacterDialog);
   $("create-character-inline").addEventListener("click", openCharacterDialog);
-  $("kuznitsa-save-return").addEventListener("click", saveNativeRedAndReturn);
-  $("kuznitsa-dialog").addEventListener("cancel", (event) => {
-    event.preventDefault();
-    saveNativeRedAndReturn();
-  });
-  window.addEventListener("storage", handleNativeRedStorage);
   $("new-campaign").addEventListener("click", newCampaign);
   $("campaign-backup-open").addEventListener("click", () => $("campaign-backup-dialog").showModal());
   $("campaign-backup-export").addEventListener("click", downloadCampaignBackup);
@@ -1639,6 +1652,18 @@ function init() {
     resolveTrackerProposal(button.dataset.proposalId, button.dataset.proposalAction, button);
   });
   $("open-rules").addEventListener("click", () => $("rules-dialog").showModal());
+  $("open-map").addEventListener("click", openMapDialog);
+  $("campaign-grid").addEventListener("click", (event) => {
+    const card = event.target.closest("[data-campaign-select]");
+    if (card) selectCampaign(card.dataset.campaignSelect);
+  });
+  $("saved-campaigns").addEventListener("click", (event) => {
+    const activate = event.target.closest("[data-activate-campaign]");
+    if (activate) { activateCampaign(activate.dataset.activateCampaign); return; }
+    const removeButton = event.target.closest("[data-delete-campaign]");
+    if (removeButton) deleteCampaign(removeButton.dataset.deleteCampaign);
+  });
+  $("solo-campaign-name").addEventListener("input", (event) => { event.target.dataset.touched = "1"; });
   $("open-ai-setup").addEventListener("click", () => $("ai-dialog").showModal());
   document.querySelectorAll("[data-close-dialog]").forEach((button) => button.addEventListener("click", () => $(button.dataset.closeDialog).close()));
   document.querySelectorAll("[data-view]").forEach((button) => button.addEventListener("click", () => setActiveView(button.dataset.view)));

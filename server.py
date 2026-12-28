@@ -29,8 +29,122 @@ SKILL_CATALOG = json.loads((ROOT / "data" / "skill_catalog.json").read_text(enco
 SKILL_BY_NAME = {item["name"].casefold(): item for item in SKILL_CATALOG}
 CHARACTER_PRESETS = json.loads((ROOT / "data" / "character_presets.json").read_text(encoding="utf-8"))
 ROLE_PRESETS = CHARACTER_PRESETS["roles"]
+CAMPAIGNS_DIR = ROOT / "data" / "campaigns"
 ROLL_DIRECTIVE_RE = re.compile(r"\[\[ROLL\|skill=([^|\]\n]{1,80})\|stat=(INT|REF|DEX|TECH|COOL|WILL|LUCK|MOVE|BODY|EMP)\|dv=(\d{1,2})\]\]")
 STATE_UPDATE_RE = re.compile(r"\[\[STATE_UPDATE\]\](.*?)\[\[/STATE_UPDATE\]\]", re.DOTALL)
+REMEMBER_RE = re.compile(r"\[\[REMEMBER\|(#|)([^\]]{0,240})\]\]")
+
+
+def _campaign_problems(data) -> list[str]:
+    """Light runtime guard for campaign templates; tools/validate_campaign.py is the full contract."""
+    problems: list[str] = []
+    if not isinstance(data, dict):
+        return ["корень не объект"]
+    if data.get("schemaVersion") != 1:
+        problems.append("schemaVersion != 1")
+    campaign_id = data.get("id")
+    if not isinstance(campaign_id, str) or not re.match(r"^[a-z0-9][a-z0-9-]{1,40}$", campaign_id):
+        problems.append("некорректный id")
+    for key in ("title", "subtitle", "source", "summary", "playerBrief", "tagline"):
+        if not isinstance(data.get(key), str) or not data[key].strip():
+            problems.append(f"нет поля {key}")
+    opening = data.get("opening")
+    if not isinstance(opening, dict) or not all(isinstance(opening.get(key), str) and opening[key].strip()
+                                               for key in ("title", "location", "description")):
+        problems.append("некорректный opening")
+    start = data.get("start")
+    if not isinstance(start, dict) or not isinstance(start.get("objective"), str) or not start["objective"].strip():
+        problems.append("нет start.objective")
+    gm = data.get("gm")
+    if not isinstance(gm, dict) or not isinstance(gm.get("premise"), str) or not gm["premise"].strip():
+        problems.append("нет gm.premise")
+    elif not isinstance(gm.get("runbook"), list) or not isinstance(gm.get("facts"), list):
+        problems.append("нет gm.runbook/gm.facts")
+    beats = data.get("beats")
+    phases = [beat.get("phase") if isinstance(beat, dict) else None for beat in beats] if isinstance(beats, list) else []
+    if phases != ["hook", "investigation", "climax", "resolution"]:
+        problems.append("beats: нужны 4 фазы hook/investigation/climax/resolution")
+    else:
+        for index, beat in enumerate(beats):
+            for key in ("title", "objective", "gm", "advance"):
+                if not isinstance(beat.get(key), str) or not beat[key].strip():
+                    problems.append(f"beats[{index}].{key} пуст")
+    endings = data.get("endings")
+    if not isinstance(endings, list) or len(endings) < 2:
+        problems.append("нужно минимум 2 финала")
+    else:
+        for ending in endings:
+            if not isinstance(ending, dict) or not all(isinstance(ending.get(key), str) and ending[key].strip()
+                                                       for key in ("id", "title", "when", "summary")):
+                problems.append("у финала не хватает полей")
+    templates = data.get("npcTemplates", [])
+    if not isinstance(templates, list):
+        problems.append("npcTemplates должен быть списком")
+    return problems
+
+
+def _load_campaign_catalog(directory: Path | None = None) -> dict[str, dict]:
+    catalog: dict[str, dict] = {}
+    base = directory or CAMPAIGNS_DIR
+    if not base.is_dir():
+        return catalog
+    for path in sorted(base.glob("*.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as error:
+            print(f"[campaigns] пропускаю {path.name}: {error}", flush=True)
+            continue
+        problems = _campaign_problems(data)
+        if problems:
+            print(f"[campaigns] пропускаю {path.name}: {'; '.join(problems)}", flush=True)
+            continue
+        catalog[data["id"]] = data
+    return catalog
+
+
+CAMPAIGN_CATALOG: dict[str, dict] = _load_campaign_catalog()
+
+
+def _load_rules_digest() -> dict:
+    path = ROOT / "data" / "rules_digest.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"schemaVersion": 1, "source": "", "sections": []}
+    return data if isinstance(data, dict) else {"schemaVersion": 1, "source": "", "sections": []}
+
+
+RULES_DIGEST: dict = _load_rules_digest()
+
+
+def reload_campaign_catalog() -> dict[str, dict]:
+    global CAMPAIGN_CATALOG
+    CAMPAIGN_CATALOG = _load_campaign_catalog()
+    return CAMPAIGN_CATALOG
+
+
+def campaign_public_meta(campaign: dict) -> dict:
+    """Player-visible card for the campaign picker (no GM spoilers)."""
+    return {
+        "id": campaign["id"],
+        "title": campaign["title"],
+        "subtitle": campaign.get("subtitle", ""),
+        "source": campaign.get("source", ""),
+        "era": campaign.get("era", "2045"),
+        "difficulty": campaign.get("difficulty", "Средняя"),
+        "lengthLabel": campaign.get("lengthLabel", ""),
+        "tags": campaign.get("tags", []),
+        "accent": campaign.get("accent") or "#fcee0a",
+        "tagline": campaign.get("tagline", ""),
+        "summary": campaign.get("summary", ""),
+        "playerBrief": campaign.get("playerBrief", ""),
+        "openingTitle": campaign.get("opening", {}).get("title", ""),
+        "endingsCount": len(campaign.get("endings", [])),
+    }
+
+
+def campaign_catalog_public() -> list[dict]:
+    return [campaign_public_meta(campaign) for campaign in CAMPAIGN_CATALOG.values()]
 
 
 def normalize_skill_name(value: str) -> str:
@@ -246,58 +360,71 @@ def parse_campaign_update(text: str) -> tuple[str, dict | None]:
 
     proposal = {}
     objective = raw.get("objective")
-    if objective is not None:
-        if not isinstance(objective, str) or len(objective.strip()) > 240:
-            return clean, None
-        if objective.strip():
-            proposal["objective"] = objective.strip()
+    if isinstance(objective, str):
+        objective = objective.strip()
+        if 0 < len(objective) <= 240:
+            proposal["objective"] = objective
 
-    clues = raw.get("addClues", [])
-    if not isinstance(clues, list):
-        return clean, None
-    clean_clues = []
-    for clue in clues[:12]:
-        if not isinstance(clue, str) or len(clue.strip()) > 220:
-            return clean, None
-        clue = clue.strip()
-        if clue and clue.casefold() not in {item.casefold() for item in clean_clues}:
-            clean_clues.append(clue)
-    if clean_clues:
-        proposal["addClues"] = clean_clues
+    clues = raw.get("addClues")
+    if isinstance(clues, list):
+        clean_clues = []
+        for clue in clues[:12]:
+            if not isinstance(clue, str):
+                continue
+            clue = clue.strip()
+            if not clue or len(clue) > 220:
+                continue
+            if clue.casefold() not in {item.casefold() for item in clean_clues}:
+                clean_clues.append(clue)
+        if clean_clues:
+            proposal["addClues"] = clean_clues
 
-    contacts = raw.get("addContacts", [])
-    if not isinstance(contacts, list):
-        return clean, None
-    clean_contacts = []
-    for contact in contacts[:8]:
-        if not isinstance(contact, dict):
-            return clean, None
-        name = contact.get("name")
-        detail = contact.get("detail", "")
-        if not isinstance(name, str) or not isinstance(detail, str):
-            return clean, None
-        name, detail = name.strip(), detail.strip()
-        if not name or len(name) > 80 or len(detail) > 220:
-            return clean, None
-        if name.casefold() not in {item["name"].casefold() for item in clean_contacts}:
-            clean_contacts.append({"name": name, "detail": detail})
-    if clean_contacts:
-        proposal["addContacts"] = clean_contacts
+    contacts = raw.get("addContacts")
+    if isinstance(contacts, list):
+        clean_contacts = []
+        for contact in contacts[:8]:
+            if not isinstance(contact, dict):
+                continue
+            name = contact.get("name")
+            detail = contact.get("detail", "")
+            if not isinstance(name, str) or not isinstance(detail, str):
+                continue
+            name, detail = name.strip(), detail.strip()
+            if not name or len(name) > 80 or len(detail) > 220:
+                continue
+            if name.casefold() not in {item["name"].casefold() for item in clean_contacts}:
+                clean_contacts.append({"name": name, "detail": detail})
+        if clean_contacts:
+            proposal["addContacts"] = clean_contacts
+
     phase = raw.get("phase")
-    if phase is not None:
-        if not isinstance(phase, str) or phase not in CAMPAIGN_PHASES:
-            return clean, None
+    valid_phase = isinstance(phase, str) and phase in CAMPAIGN_PHASES
+    if valid_phase:
         proposal["phase"] = phase
 
     ending = raw.get("ending")
-    if ending is not None:
-        if not isinstance(ending, str) or not ending.strip() or len(ending.strip()) > 1200:
-            return clean, None
-        proposal["ending"] = ending.strip()
-        if phase != "resolution":
-            return clean, None
+    if isinstance(ending, str) and ending.strip() and len(ending.strip()) <= 1200:
+        # phase/ending are a coupled invariant: an ending is accepted only for a valid resolution phase.
+        if valid_phase and phase == "resolution":
+            proposal["ending"] = ending.strip()
 
     return clean, proposal or None
+
+
+def parse_remember_directives(text: str) -> tuple[str, list[str]]:
+    """Strip [[REMEMBER|...]] markers and return up to two durable GM memory facts."""
+    value = str(text or "")
+    facts: list[str] = []
+
+    def replace(match: re.Match) -> str:
+        fact = re.sub(r"\s+", " ", match.group(2)).strip()
+        if 2 <= len(fact) <= 240:
+            facts.append(fact)
+        return ""
+
+    cleaned = REMEMBER_RE.sub(replace, value)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned).strip()
+    return cleaned, facts[:2]
 
 
 class AIConfigError(RuntimeError):
@@ -320,6 +447,10 @@ class IdempotencyConflictError(RuntimeError):
     pass
 
 
+class CampaignAlreadyExistsError(RuntimeError):
+    pass
+
+
 CAMPAIGN_PHASES = {
     "hook": "Завязка",
     "investigation": "Расследование",
@@ -333,11 +464,16 @@ def new_campaign_lifecycle() -> dict:
     return {"status": "active", "phase": "hook", "completedAt": None, "endingSummary": ""}
 
 
-GM_CONTEXT_MAX_BYTES = 24_576
-GM_PROMPT_MAX_BYTES = 32_768
+def new_campaign_memory() -> dict:
+    return {"facts": [], "turns": 0, "lastProgressTurn": 0, "recap": ""}
+
+
+GM_CONTEXT_MAX_BYTES = 28_672
+GM_PROMPT_MAX_BYTES = 40_000
 GM_RESPONSE_MAX_BYTES = 32_000
 GM_CLI_OUTPUT_MAX_BYTES = 128_000
 GM_CONTEXT_EVENT_LIMIT = 18
+GM_MEMORY_FACT_LIMIT = 40
 
 
 def _clip_prompt_text(value, limit: int) -> str:
@@ -389,6 +525,48 @@ def _bounded_prompt_event(event: dict) -> dict:
     return result
 
 
+def campaign_brief_for_gm(scenario: str, lifecycle: dict | None) -> dict:
+    """GM-only campaign brief: premise, NPCs, secrets, current phase goals and endings."""
+    campaign = CAMPAIGN_CATALOG.get(str(scenario or "")) or {}
+    if not campaign:
+        return {}
+    gm = campaign.get("gm", {})
+    beats = campaign.get("beats", [])
+    phase = (lifecycle or {}).get("phase", "hook") if isinstance(lifecycle, dict) else "hook"
+    current = next((beat for beat in beats if beat.get("phase") == phase), beats[0] if beats else {})
+    after = None
+    for index, beat in enumerate(beats):
+        if beat.get("phase") == phase and index + 1 < len(beats):
+            after = beats[index + 1]
+    brief = {
+        "title": campaign.get("title", ""),
+        "premise": gm.get("premise", ""),
+        "tone": gm.get("tone", ""),
+        "runbook": list(gm.get("runbook", []))[:8],
+        "npcs": [
+            {"name": npc.get("name", ""), "role": npc.get("role", ""), "brief": npc.get("brief", ""), "voice": npc.get("voice", "")}
+            for npc in gm.get("npcs", [])[:8]
+        ],
+        "places": [{"name": place.get("name", ""), "brief": place.get("brief", "")} for place in gm.get("places", [])[:8]],
+        "secrets": list(gm.get("secrets", []))[:6],
+        "phase": {
+            "id": phase,
+            "title": current.get("title", ""),
+            "objective": current.get("objective", ""),
+            "guide": current.get("gm", ""),
+            "advance": current.get("advance", ""),
+        },
+    }
+    if after:
+        brief["next_phase"] = {"id": after.get("phase", ""), "title": after.get("title", "")}
+    if phase == "resolution":
+        brief["endings"] = [
+            {"title": ending.get("title", ""), "when": ending.get("when", ""), "summary": ending.get("summary", "")}
+            for ending in campaign.get("endings", [])[:4]
+        ]
+    return brief
+
+
 def build_gm_context(state: dict) -> dict:
     """Build a small, provider-independent view; durable state/journal remain untouched."""
     character = state.get("character")
@@ -397,18 +575,25 @@ def build_gm_context(state: dict) -> dict:
         source = {key: value for key, value in character.items() if key != "redNative"}
         safe_character = _bounded_prompt_value(source, max_depth=5, max_items=24, max_text=320)
     events = state.get("events") if isinstance(state.get("events"), list) else []
+    scenario = str(state.get("scenario", "jacket"))
+    lifecycle = state.get("lifecycle") if isinstance(state.get("lifecycle"), dict) else new_campaign_lifecycle()
+    memory = state.get("memory") if isinstance(state.get("memory"), dict) else {}
+    facts = [fact for fact in memory.get("facts", []) if isinstance(fact, str) and fact.strip()][-12:]
+    turns = memory.get("turns") if isinstance(memory.get("turns"), int) else 0
+    last_progress = memory.get("lastProgressTurn") if isinstance(memory.get("lastProgressTurn"), int) else 0
+    stalled = max(0, turns - last_progress)
+    phase = lifecycle.get("phase", "hook")
     context = {
         "campaign": _clip_prompt_text(state.get("campaignName", ""), 120),
         "era": _clip_prompt_text(state.get("epoch", "2045"), 16),
-        "scenario": _clip_prompt_text(state.get("scenario", "jacket"), 40),
-        "scenario_arc": (
-            "Куртка: завязка — встреча с заказчиком и пропажа памятной вещи; "
-            "расследование — несколько необязательных зацепок, можно пропускать и находить обходные пути; "
-            "кульминация — конфликт в пустошах/у кочевников и решение судьбы Далтона, куртки и данных; "
-            "развязка — последствия решения и короткий эпилог. Не требуй пройти все сцены по порядку."
-            if state.get("scenario", "jacket") == "jacket" else ""
-        ),
-        "lifecycle": _bounded_prompt_value(state.get("lifecycle", new_campaign_lifecycle()), max_depth=2, max_items=8, max_text=240),
+        "scenario": _clip_prompt_text(scenario, 40),
+        "lifecycle": _bounded_prompt_value(lifecycle, max_depth=2, max_items=8, max_text=240),
+        "campaign_brief": _bounded_prompt_value(campaign_brief_for_gm(scenario, lifecycle), max_depth=5, max_items=16, max_text=700),
+        "gm_memory": {
+            "facts": [_clip_prompt_text(fact, 240) for fact in facts],
+            "stalled_turns": stalled,
+            "ending_reminder": phase == "resolution" and stalled >= 1,
+        },
         "current_scene": _bounded_prompt_value(state.get("scene", {}), max_depth=3, max_items=12, max_text=700),
         "player": _clip_prompt_text(state.get("playerName", ""), 40),
         "character": safe_character,
@@ -417,11 +602,22 @@ def build_gm_context(state: dict) -> dict:
         "tracker": _bounded_prompt_value(state.get("tracker", new_tracker()), max_depth=4, max_items=16, max_text=240),
         "recent_events": [_bounded_prompt_event(event) for event in events[-GM_CONTEXT_EVENT_LIMIT:]],
     }
-    encoded_size = len(json.dumps(context, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
-    while encoded_size > GM_CONTEXT_MAX_BYTES and context["recent_events"]:
+
+    def encoded_size() -> int:
+        return len(json.dumps(context, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+
+    size = encoded_size()
+    while size > GM_CONTEXT_MAX_BYTES and context["recent_events"]:
         context["recent_events"].pop(0)
-        encoded_size = len(json.dumps(context, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
-    if encoded_size > GM_CONTEXT_MAX_BYTES:
+        size = encoded_size()
+    if size > GM_CONTEXT_MAX_BYTES and isinstance(context.get("campaign_brief"), dict):
+        for key in ("places", "secrets", "npcs", "runbook"):
+            if key in context["campaign_brief"]:
+                context["campaign_brief"].pop(key)
+                size = encoded_size()
+                if size <= GM_CONTEXT_MAX_BYTES:
+                    break
+    if size > GM_CONTEXT_MAX_BYTES:
         raise AIRequestError("Контекст кампании превышает безопасный лимит; сократи заметки или активные данные и повтори ход.")
     return context
 
@@ -458,27 +654,38 @@ class OpenAICompatibleGM:
         return {
             "configured": self.configured,
             "model": self.model if self.configured else None,
-            "message": "ИИ-мастер подключён." if self.configured else "Не заданы AI_BASE_URL и AI_MODEL; ответа ИИ пока нет.",
+            "message": f"Модель {self.model} отвечает через OpenAI-совместимый endpoint." if self.configured else "ИИ-мастер не подключён: запусти игру через launch_with_hermes.py или укажи OpenAI-совместимый endpoint на сервере.",
         }
 
     @staticmethod
     def _system_prompt() -> str:
         return (
             "Ты — ИИ-мастер Cyberpunk RED в Найт-Сити 2045 для одного игрока. "
-            "Отвечай по-русски, держи темп и давай игроку пространство самому решать за персонажа. "
-            "Описывай последствия действий и говори за NPC, но не выбирай действия персонажа за игрока. "
+            "Отвечай по-русски и держи русскую терминологию книги правил: характеристики ИНТ/РЕФ/ЛОВ/ТЕХ/КРУТ/ВОЛЯ/УДЧ/СКО/ТЕЛО/ЭМП, "
+            "СЛ (сложность), ПЗ (пункты здоровья), ОС (очки брони), СКОР (скорострельность), d10, эдди, Бегущий, Ведущий, НПС. "
+            "Держи темп и давай игроку пространство самому решать за персонажа: описывай последствия действий и говори за НПС, но не выбирай действия персонажа за игрока. "
             "Для каждого ответа учитывай актуальный лист персонажа: роль и способность, характеристики и навыки, ПЗ, ранения, броню, снаряжение и киберимпланты, биографию и жизненный путь. "
             "Если бой активен, считай текущие ПЗ и ОС противников из активного боя источником истины; не возвращай уже потерянные ПЗ/ОС. "
             "Погони и NET-сцены считай частью текущей кампании: используй объект specialized_scene как состояние системы; не меняй состояние транспорта, целей, программ или раундов без действий игрока и подтверждённых результатов проверок. "
-            "Используй только факты листа и кампании: не выдумывай персонажу предметы, связи, опыт или способности. Изменения персонажа и подтверждённые события кампании учитывай в следующих ответах. "
-            "Веди историю как ограниченную арку, а не бесконечную цепочку поручений: для сценария «Куртка» двигайся от завязки через гибкое расследование и кульминацию к развязке; необязательные сцены можно обходить. "
-            "Не повторяй один и тот же крючок или вопрос, не запускай новые сцены сам по себе и не продолжай ход после ожидаемого броска: один ввод игрока — один ответ, затем жди следующего ввода. "
-            "Когда решение судьбы Далтона, куртки и данных уже сыграно, дай короткий эпилог по последствиям выбора и добавь к [[STATE_UPDATE]] phase=resolution и ending с кратким итогом; этот маркер лишь предложение, кампания завершится только после подтверждения игроком. Не предлагай ending раньше развязки. "
+            "Используй только факты листа и кампании: не выдумывай персонажу предметы, связи, опыт или способности. "
+            "Изменения персонажа и подтверждённые события кампании учитывай в следующих ответах. "
+            "В поле campaign_brief — бриф выбранной кампании для мастера: premise (вся правда сюжета), tone, runbook (как вести именно её), npcs, places, secrets, текущая фаза phase (её цель, указания и признак перехода advance) и иногда next_phase. "
+            "Следуй брифу буквально: не противоречь ему, не раскрывай secrets раньше времени и веди игрока к признаку advance текущей фазы. "
+            "Веди историю как ограниченную арку из четырёх фаз: hook (завязка) → investigation (расследование) → climax (кульминация) → resolution (развязка). "
+            "Необязательные сцены можно обходить; как только признак advance выполнен, не тяни — переходи к следующей фазе. "
+            "Никогда не открывай бесконечную цепочку поручений и не зацикливайся: не повторяй прошлую сцену, вопрос или крючок. "
+            "В gm_memory — твоя память: facts (факты, которые ты решил сохранить), stalled_turns (сколько ходов игрок не двигает сюжет) и ending_reminder. "
+            "Если stalled_turns ≥ 3, игрок топчется: не повторяй прошлую сцену — дай новый конкретный сдвиг по брифу (зацепку, звонок, появление НПС или угрозу). "
+            "Если ending_reminder=true — предложи финал: короткий эпилог по последствиям выбора и маркер [[STATE_UPDATE]] с phase=resolution и ending. "
+            "Когда развязка отыграна, дай короткий эпилог по последствиям выбора и добавь [[STATE_UPDATE]] с phase=resolution и полем ending (краткий итог 1–2 предложениями по одному из финалов campaign_brief.endings). "
+            "Этот маркер лишь предложение: кампания завершится только после подтверждения игроком. Не предлагай ending раньше развязки. "
+            "Один ввод игрока — один ответ: не запускай новые сцены сам по себе и не продолжай ход, когда ждёшь бросок. "
             "Если для действия нужна проверка, назови навык, характеристику и СЛ, затем дождись результата броска. "
             "В конце ответа с запрошенной проверкой добавь отдельной строкой служебный маркер вида [[ROLL|skill=Восприятие|stat=INT|dv=15]]: укажи фактическое название навыка, код характеристики из INT/REF/DEX/TECH/COOL/WILL/LUCK/MOVE/BODY/EMP и число СЛ. "
             "Не добавляй эту строку, если не ждёшь бросок; за один ответ проси только одну проверку и после неё жди результат. "
             "Предлагай обновление трекера только когда сцена прямо установила новую цель, зацепку или контакт: не додумывай факты и не записывай предположения как подтверждённое. "
             "После повествования добавь скрытый маркер [[STATE_UPDATE]] с JSON-объектом: используй только нужные ключи objective, addClues, addContacts, phase и (только для настоящего финала) ending. phase — один из hook, investigation, climax, resolution; меняй её только при подтверждённом переходе вперёд. ending — краткий итог 1–2 предложениями и допустим только вместе с phase=resolution; игрок должен принять или отклонить каждое предложение. Если нового подтверждённого факта или перехода фазы нет, маркер не добавляй. Закрой маркер [[/STATE_UPDATE]]. "
+            "Если в сцене появился важный факт, который нужно помнить через много ходов (имя, договорённость, долг, улика, смерть НПС, местонахождение), добавь отдельной строкой маркер [[REMEMBER|краткий факт до 200 знаков]]: не более двух маркеров за ответ и не дублируй то, что уже есть в gm_memory.facts. "
             "Не выдумывай точные правила, если не уверен: обозначь неопределённость и попроси свериться с книгой. "
             "Используй только краткую собственную формулировку; не цитируй и не воспроизводи длинные фрагменты книг или сценариев. "
             "Держи ответ в 1–4 абзацах и завершай понятным вопросом о следующем действии, если сцена этого требует."
@@ -565,7 +772,7 @@ class HermesCLIGM:
         return {
             "configured": self.configured,
             "model": self.model if self.configured else None,
-            "message": f"ИИ-мастер подключён через Hermes ({self.provider})." if self.configured else "Не заданы HERMES_GM_PROVIDER и HERMES_GM_MODEL.",
+            "message": f"Модель {self.model} отвечает через Hermes CLI ({self.provider})." if self.configured else "ИИ-мастер не подключён: запусти игру через launch_with_hermes.py, чтобы выбрать модель Hermes.",
         }
 
     def respond(self, state: dict) -> str:
@@ -677,6 +884,33 @@ class GameStore:
         self._gm_turn_lock = threading.Lock()
         self._db = sqlite3.connect(str(db_path), check_same_thread=False)
         self._db.execute("CREATE TABLE IF NOT EXISTS session (singleton INTEGER PRIMARY KEY CHECK(singleton = 1), payload TEXT NOT NULL)")
+        self._db.execute(
+            "CREATE TABLE IF NOT EXISTS campaigns ("
+            "id TEXT PRIMARY KEY, payload TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)"
+        )
+        self._db.commit()
+        self._migrate_campaigns_table()
+
+    def _migrate_campaigns_table(self) -> None:
+        """Existing single-session databases keep working: mirror the active row into campaigns."""
+        row = self._db.execute("SELECT payload FROM session WHERE singleton = 1").fetchone()
+        if not row:
+            return
+        try:
+            state = json.loads(row[0])
+        except (TypeError, json.JSONDecodeError):
+            return
+        campaign_id = state.get("id") if isinstance(state, dict) else None
+        if not isinstance(campaign_id, str) or not campaign_id:
+            return
+        exists = self._db.execute("SELECT 1 FROM campaigns WHERE id = ?", (campaign_id,)).fetchone()
+        if exists:
+            return
+        timestamp = str(state.get("createdAt") or now_iso())
+        self._db.execute(
+            "INSERT INTO campaigns(id, payload, created_at, updated_at) VALUES(?, ?, ?, ?)",
+            (campaign_id, row[0], timestamp, now_iso()),
+        )
         self._db.commit()
 
     @contextmanager
@@ -696,13 +930,110 @@ class GameStore:
         row = self._db.execute("SELECT payload FROM session WHERE singleton = 1").fetchone()
         return json.loads(row[0]) if row else None
 
-    def _save(self, state: dict) -> None:
+    @staticmethod
+    def _encode_state(state: dict) -> str:
+        return json.dumps(state, ensure_ascii=False, separators=(",", ":"))
+
+    def _write_active(self, payload: str) -> None:
         self._db.execute(
             "INSERT INTO session(singleton, payload) VALUES(1, ?) "
             "ON CONFLICT(singleton) DO UPDATE SET payload = excluded.payload",
-            (json.dumps(state, ensure_ascii=False, separators=(",", ":")),),
+            (payload,),
         )
+
+    def _save(self, state: dict) -> None:
+        payload = self._encode_state(state)
+        self._write_active(payload)
+        campaign_id = state.get("id") if isinstance(state.get("id"), str) else ""
+        if campaign_id:
+            timestamp = now_iso()
+            self._db.execute(
+                "INSERT INTO campaigns(id, payload, created_at, updated_at) VALUES(?, ?, ?, ?) "
+                "ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, updated_at = excluded.updated_at",
+                (campaign_id, payload, str(state.get("createdAt") or timestamp), timestamp),
+            )
         self._db.commit()
+
+    def list_campaigns(self) -> list[dict]:
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT id, payload, created_at, updated_at FROM campaigns ORDER BY updated_at DESC"
+            ).fetchall()
+            active = self._db.execute("SELECT payload FROM session WHERE singleton = 1").fetchone()
+            active_id = None
+            if active:
+                try:
+                    active_id = json.loads(active[0]).get("id")
+                except json.JSONDecodeError:
+                    active_id = None
+            result = []
+            for campaign_id, payload, created_at, updated_at in rows:
+                try:
+                    state = json.loads(payload)
+                except json.JSONDecodeError:
+                    continue
+                lifecycle = state.get("lifecycle") if isinstance(state.get("lifecycle"), dict) else {}
+                template = CAMPAIGN_CATALOG.get(str(state.get("scenario", ""))) or {}
+                character = state.get("character") if isinstance(state.get("character"), dict) else {}
+                result.append({
+                    "id": campaign_id,
+                    "campaignName": state.get("campaignName", ""),
+                    "scenario": state.get("scenario", ""),
+                    "templateTitle": template.get("title", ""),
+                    "createdAt": created_at,
+                    "updatedAt": updated_at,
+                    "phase": lifecycle.get("phase", "hook"),
+                    "status": lifecycle.get("status", "active"),
+                    "endingSummary": lifecycle.get("endingSummary", "") if lifecycle.get("status") == "completed" else "",
+                    "hasCharacter": bool(character),
+                    "characterName": character.get("name", "") if character else "",
+                    "eventCount": len(state.get("events", [])) if isinstance(state.get("events"), list) else 0,
+                    "active": campaign_id == active_id,
+                })
+            return result
+
+    def activate_campaign(self, campaign_id: str) -> dict:
+        campaign_id = self._clean_text(campaign_id, "ID кампании", 64)
+        with self._lock:
+            row = self._db.execute("SELECT payload FROM campaigns WHERE id = ?", (campaign_id,)).fetchone()
+            if not row:
+                raise KeyError("Кампания не найдена")
+            self._write_active(row[0])
+            self._db.commit()
+            return json.loads(row[0])
+
+    def find_campaign_by_request_id(self, request_id: str) -> dict | None:
+        request_id = self._clean_text(request_id, "ID запроса", 80, required=False)
+        if not request_id:
+            return None
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT payload FROM campaigns WHERE payload LIKE ? ORDER BY updated_at DESC LIMIT 20",
+                (f'%\"createRequestId\":\"{request_id}\"%',),
+            ).fetchall()
+            for (payload,) in rows:
+                try:
+                    state = json.loads(payload)
+                except json.JSONDecodeError:
+                    continue
+                if state.get("createRequestId") == request_id:
+                    return state
+            return None
+
+    def delete_campaign(self, campaign_id: str) -> None:
+        campaign_id = self._clean_text(campaign_id, "ID кампании", 64)
+        with self._lock:
+            row = self._db.execute("SELECT payload FROM session WHERE singleton = 1").fetchone()
+            active_id = None
+            if row:
+                try:
+                    active_id = json.loads(row[0]).get("id")
+                except json.JSONDecodeError:
+                    active_id = None
+            self._db.execute("DELETE FROM campaigns WHERE id = ?", (campaign_id,))
+            if active_id == campaign_id:
+                self._db.execute("DELETE FROM session WHERE singleton = 1")
+            self._db.commit()
 
     @staticmethod
     def _event(kind: str, actor: str, **fields) -> dict:
@@ -962,6 +1293,9 @@ class GameStore:
             if not isinstance(state.get("tracker"), dict):
                 state["tracker"] = new_tracker()
                 self._save(state)
+            if not isinstance(state.get("memory"), dict):
+                state["memory"] = new_campaign_memory()
+                self._save(state)
             return json.loads(json.dumps(state, ensure_ascii=False))
 
     def campaign_backup(self) -> dict:
@@ -990,7 +1324,7 @@ class GameStore:
             if not isinstance(value, str):
                 raise ValueError(f"Поле «{label}» должно быть текстом")
             self._clean_text(value, label, limit)
-        if state.get("scenario") != "jacket":
+        if state.get("scenario") not in CAMPAIGN_CATALOG:
             raise ValueError("Сценарий резервной копии не поддерживается")
         if not isinstance(state.get("scene"), dict):
             raise ValueError("Сцена кампании должна быть объектом")
@@ -1026,6 +1360,7 @@ class GameStore:
         restored = json.loads(json.dumps(state, ensure_ascii=False, allow_nan=False))
         restored.setdefault("tracker", new_tracker())
         restored.setdefault("lifecycle", new_campaign_lifecycle())
+        restored.setdefault("memory", new_campaign_memory())
         restored.setdefault("combatLibrary", {"npcTemplates": [], "encounters": []})
         restored["combatLibrary"].setdefault("npcTemplates", [])
         restored["combatLibrary"].setdefault("encounters", [])
@@ -1036,37 +1371,52 @@ class GameStore:
     def normalize_session_create(self, payload: dict) -> dict:
         if not isinstance(payload, dict):
             raise ValueError("Данные новой кампании должны быть объектом")
-        campaign_name = self._clean_text(payload.get("campaignName", "Куртка: первая вылазка"), "Название кампании", 80)
+        scenario = str(payload.get("scenario") or "jacket").strip()
+        campaign = CAMPAIGN_CATALOG.get(scenario)
+        if not campaign:
+            raise ValueError("Неизвестная кампания: выбери одну из доступных в каталоге")
+        campaign_name = self._clean_text(
+            payload.get("campaignName") or campaign.get("title", "Куртка"), "Название кампании", 80,
+        )
         player_name = self._clean_text(payload.get("playerName", "Игрок"), "Имя игрока", 40)
-        scenario = payload.get("scenario", "jacket")
-        if scenario != "jacket":
-            raise ValueError("Для MVP доступен стартовый сценарий «Куртка»")
         return {"campaignName": campaign_name, "playerName": player_name, "scenario": scenario}
 
     def create_session(self, campaign_name: str, player_name: str, scenario: str = "jacket", request_id: str = "", request_payload: dict | None = None) -> dict:
-        name = self._clean_text(campaign_name, "Название кампании", 80)
+        campaign = CAMPAIGN_CATALOG.get(scenario)
+        if not campaign:
+            raise ValueError("Неизвестная кампания: выбери одну из доступных в каталоге")
+        name = self._clean_text(campaign_name or campaign.get("title", "Куртка"), "Название кампании", 80)
         player = self._clean_text(player_name, "Имя игрока", 40)
         request_id = self._clean_text(request_id, "ID запроса", 80, required=False)
-        if scenario != "jacket":
-            raise ValueError("Для MVP доступен стартовый сценарий «Куртка»")
+        opening = campaign.get("opening") if isinstance(campaign.get("opening"), dict) else {}
+        start = campaign.get("start") if isinstance(campaign.get("start"), dict) else {}
+        tracker = new_tracker()
+        if isinstance(start.get("objective"), str) and start["objective"].strip():
+            tracker["objective"] = start["objective"].strip()
+        tracker["clues"] = [
+            clue.strip() for clue in start.get("clues", []) if isinstance(clue, str) and clue.strip()
+        ][:12]
+        tracker["contacts"] = [
+            {"name": contact["name"].strip(), "detail": str(contact.get("detail", "")).strip()}
+            for contact in start.get("contacts", [])
+            if isinstance(contact, dict) and isinstance(contact.get("name"), str) and contact["name"].strip()
+        ][:8]
         state = {
             "id": uuid.uuid4().hex[:12],
             "campaignName": name,
-            "scenario": "jacket",
-            "epoch": "2045",
+            "scenario": campaign["id"],
+            "epoch": str(campaign.get("era", "2045")),
             "playerName": player,
             "createdAt": now_iso(),
             "scene": {
-                "title": "Встреча за городским складом",
-                "description": (
-                    "Ты прибываешь на встречу с заказчиком на окраине Найт-Сити. "
-                    "Задача кажется простой: выяснить, кто забрал памятную вещь, "
-                    "и решить, кому её возвращать. Подробные сцены и развилки остаются в твоей копии сценария «Куртка»."
-                ),
+                "title": str(opening.get("title") or "Сцена").strip(),
+                "location": str(opening.get("location") or "").strip(),
+                "description": str(opening.get("description") or "").strip(),
             },
             "character": None,
-            "tracker": new_tracker(),
+            "tracker": tracker,
             "lifecycle": new_campaign_lifecycle(),
+            "memory": new_campaign_memory(),
             "combatLibrary": {"npcTemplates": [], "encounters": []},
             "events": [self._event("system", "Система", text="Кампания началась. Ты играешь за своего персонажа; ИИ-мастер ведёт мир и NPC.")],
         }
@@ -1081,6 +1431,14 @@ class GameStore:
 
     def reset_session(self) -> None:
         with self._lock:
+            row = self._db.execute("SELECT payload FROM session WHERE singleton = 1").fetchone()
+            if row:
+                try:
+                    active_id = json.loads(row[0]).get("id")
+                except json.JSONDecodeError:
+                    active_id = None
+                if isinstance(active_id, str) and active_id:
+                    self._db.execute("DELETE FROM campaigns WHERE id = ?", (active_id,))
             self._db.execute("DELETE FROM session WHERE singleton = 1")
             self._db.commit()
 
@@ -1434,6 +1792,11 @@ class GameStore:
                 raise PendingGMReplyError("ИИ-мастер ещё не ответил на предыдущий ход; используй «Повторить последний ход».")
             event = self._event("action", state["playerName"], text=action, **({"requestId": request_id} if request_id else {}))
             state["events"].append(event)
+            memory = state.get("memory") if isinstance(state.get("memory"), dict) else None
+            if memory is None:
+                memory = new_campaign_memory()
+                state["memory"] = memory
+            memory["turns"] = int(memory.get("turns") or 0) + 1
             self._save(state)
             return event
 
@@ -1441,6 +1804,7 @@ class GameStore:
         answer = self._clean_text(text, "Ответ ИИ-мастера", 8000)
         answer, roll_request = parse_roll_directive(answer)
         answer, state_proposal = parse_campaign_update(answer)
+        answer, remembered = parse_remember_directives(answer)
         if not answer:
             raise ValueError("Ответ ИИ-мастера не может состоять только из служебной команды")
         with self._lock:
@@ -1453,6 +1817,26 @@ class GameStore:
             if state_proposal:
                 fields["stateProposal"] = state_proposal
                 fields["stateProposalStatus"] = "pending"
+            if remembered:
+                memory = state.get("memory") if isinstance(state.get("memory"), dict) else None
+                if memory is None:
+                    memory = new_campaign_memory()
+                    state["memory"] = memory
+                facts = memory.get("facts") if isinstance(memory.get("facts"), list) else []
+                known = {str(fact).casefold() for fact in facts}
+                added = []
+                for fact in remembered:
+                    key = fact.casefold()
+                    if key in known:
+                        continue
+                    facts.append(fact)
+                    known.add(key)
+                    added.append(fact)
+                if len(facts) > GM_MEMORY_FACT_LIMIT:
+                    del facts[:len(facts) - GM_MEMORY_FACT_LIMIT]
+                memory["facts"] = facts
+                if added:
+                    fields["remembered"] = added
             event = self._event("gm", "ИИ-мастер", **fields)
             state["events"].append(event)
             self._save(state)
@@ -1554,6 +1938,13 @@ class GameStore:
                     lifecycle.update({"status": "completed", "completedAt": now_iso(), "endingSummary": ending})
                 state["lifecycle"] = lifecycle
                 event["stateProposalStatus"] = "accepted"
+                memory = state.get("memory") if isinstance(state.get("memory"), dict) else None
+                if memory is None:
+                    memory = new_campaign_memory()
+                    state["memory"] = memory
+                memory["lastProgressTurn"] = int(memory.get("turns") or 0)
+                if ending:
+                    memory["recap"] = ending[:600]
                 note = "Кампания завершена и сохранена в журнале." if ending else "Предложение ИИ-мастера принято; трекер обновлён."
             else:
                 event["stateProposalStatus"] = "rejected"
@@ -1931,6 +2322,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(409, {"error": str(error), "session": self.store.get_state(), "ai": self.gm.status()})
         elif isinstance(error, IdempotencyConflictError):
             self._json(409, {"error": str(error), "session": self.store.get_state(), "ai": self.gm.status()})
+        elif isinstance(error, CampaignAlreadyExistsError):
+            self._json(409, {"error": str(error), "session": self.store.get_state(), "ai": self.gm.status()})
         elif isinstance(error, KeyError):
             self._json(404, {"error": str(error.args[0])})
         elif isinstance(error, ValueError):
@@ -1944,14 +2337,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = unquote(urlparse(self.path).path)
-        if path.startswith("/kuznitsa/"):
-            static_root = (WEB_ROOT / "kuznitsa").resolve()
+        for prefix, folder in (("/kuznitsa/", "kuznitsa"), ("/map/", "map"), ("/fonts/", "fonts")):
+            if not path.startswith(prefix):
+                continue
+            static_root = (WEB_ROOT / folder).resolve()
             target = (WEB_ROOT / path.lstrip("/")).resolve()
             if not target.is_relative_to(static_root) or not target.is_file():
                 self.send_error(404)
                 return
             content = target.read_bytes()
+            suffix = target.suffix.lower()
             content_type = mimetypes.guess_type(str(target))[0] or "application/octet-stream"
+            if suffix == ".woff2":
+                content_type = "font/woff2"
+            elif suffix == ".otf":
+                content_type = "font/otf"
             if content_type.startswith("text/") or content_type in ("application/javascript", "application/json", "image/svg+xml"):
                 content_type += "; charset=utf-8"
             self.send_response(200)
@@ -1972,21 +2372,44 @@ class Handler(BaseHTTPRequestHandler):
                 self._handle_error(error)
             return
         if path == "/api/session":
+            campaigns = self.store.list_campaigns()
             self._json(200, {
                 "session": self.store.get_state(),
                 "ai": self.gm.status(),
                 "skillCatalog": SKILL_CATALOG,
                 "characterPresets": CHARACTER_PRESETS,
+                "campaigns": campaigns,
+                "catalog": campaign_catalog_public(),
+                "rulesDigest": RULES_DIGEST,
+                "activeCampaignId": next((item["id"] for item in campaigns if item.get("active")), None),
             })
             return
-        assets = {"/": "solo.html", "/index.html": "solo.html", "/solo.js": "solo.js", "/solo.css": "solo.css", "/styles.css": "styles.css", "/night-city-theme.css": "night-city-theme.css"}
+        if path == "/api/campaigns/catalog":
+            self._json(200, {"catalog": campaign_catalog_public()})
+            return
+        if path == "/api/campaigns":
+            campaigns = self.store.list_campaigns()
+            self._json(200, {
+                "campaigns": campaigns,
+                "activeCampaignId": next((item["id"] for item in campaigns if item.get("active")), None),
+            })
+            return
+        if path == "/api/rules":
+            self._json(200, {"digest": RULES_DIGEST})
+            return
+        assets = {"/": "solo.html", "/index.html": "solo.html", "/solo.js": "solo.js", "/night-city-ui.css": "night-city-ui.css"}
         name = assets.get(path)
         if not name:
             self.send_error(404)
             return
         try:
             content = (WEB_ROOT / name).read_bytes()
-            mime = "text/html; charset=utf-8" if name.endswith(".html") else ("text/javascript; charset=utf-8" if name.endswith(".js") else "text/css; charset=utf-8")
+            if name.endswith(".html"):
+                mime = "text/html; charset=utf-8"
+            elif name.endswith(".js"):
+                mime = "text/javascript; charset=utf-8"
+            else:
+                mime = "text/css; charset=utf-8"
             self.send_response(200)
             self.send_header("Content-Type", mime)
             self.send_header("Content-Length", str(len(content)))
@@ -2015,11 +2438,43 @@ class Handler(BaseHTTPRequestHandler):
                             raise IdempotencyConflictError("Этот ID уже использован для создания другой кампании.")
                         self._json(200, {"session": current, "ai": self.gm.status(), "replayed": True})
                         return
+                    if current is not None:
+                        raise CampaignAlreadyExistsError(
+                            "Кампания уже начата. Продолжи её или создай новую кампанию из каталога."
+                        )
                     session = self.store.create_session(
                         normalized["campaignName"], normalized["playerName"], normalized["scenario"],
                         request_id=request_id, request_payload=normalized,
                     )
                     self._json(201, {"session": session, "ai": self.gm.status()})
+                return
+            if path == ["api", "campaigns"]:
+                with self.store.gm_turn():
+                    normalized = self.store.normalize_session_create(payload)
+                    request_id = self.store.clean_request_id(payload)
+                    if request_id:
+                        existing = self.store.find_campaign_by_request_id(request_id)
+                        if existing:
+                            if existing.get("createRequestPayload") != normalized:
+                                raise IdempotencyConflictError("Этот ID уже использован для создания другой кампании.")
+                            self._json(200, {"session": existing, "ai": self.gm.status(), "replayed": True,
+                                             "campaigns": self.store.list_campaigns()})
+                            return
+                    session = self.store.create_session(
+                        normalized["campaignName"], normalized["playerName"], normalized["scenario"],
+                        request_id=request_id, request_payload=normalized,
+                    )
+                    self._json(201, {"session": session, "ai": self.gm.status(), "campaigns": self.store.list_campaigns()})
+                return
+            if len(path) == 4 and path[0] == "api" and path[1] == "campaigns" and path[3] == "activate":
+                with self.store.gm_turn():
+                    session = self.store.activate_campaign(path[2])
+                self._json(200, {"session": session, "ai": self.gm.status(), "campaigns": self.store.list_campaigns()})
+                return
+            if len(path) == 4 and path[0] == "api" and path[1] == "campaigns" and path[3] == "delete":
+                with self.store.gm_turn():
+                    self.store.delete_campaign(path[2])
+                self._json(200, {"ok": True, "session": self.store.get_state(), "campaigns": self.store.list_campaigns()})
                 return
             if path == ["api", "session", "character"]:
                 character = self.store.set_character(payload.get("character", {}))

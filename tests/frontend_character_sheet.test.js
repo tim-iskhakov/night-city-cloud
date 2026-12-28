@@ -8,10 +8,8 @@ const sourcePath = path.join(__dirname, "..", "web", "solo.js");
 const source = fs.readFileSync(sourcePath, "utf8");
 const htmlPath = path.join(__dirname, "..", "web", "solo.html");
 const html = fs.readFileSync(htmlPath, "utf8");
-const cssPath = path.join(__dirname, "..", "web", "solo.css");
+const cssPath = path.join(__dirname, "..", "web", "night-city-ui.css");
 const css = fs.readFileSync(cssPath, "utf8");
-const kuznitsaPath = path.join(__dirname, "..", "web", "kuznitsa", "app.js");
-const kuznitsaSource = fs.readFileSync(kuznitsaPath, "utf8");
 const sandbox = { document: { addEventListener() {} } };
 vm.runInNewContext(`${source}\nglobalThis.__editorValue = characterSheetEditorValue; globalThis.__exportCharacter = exportCharacterPayload; globalThis.__parseCharacterImport = parseCharacterImport; globalThis.__maxWeaponAttacks = maxWeaponAttacks; globalThis.__combatantStatusText = combatantStatusText; globalThis.__mergeNativeRedCharacter = mergeNativeRedCharacter; globalThis.__weaponRangeCategory = weaponRangeCategory; globalThis.__rangeDv = rangeDv; globalThis.__nativeRedSyncCanCommit = typeof nativeRedSyncCanCommit === "function" ? nativeRedSyncCanCommit : undefined; globalThis.__nativeRedCampaignName = typeof nativeRedCampaignName === "function" ? nativeRedCampaignName : undefined; globalThis.__nativeRedDraftShouldBePreserved = typeof nativeRedDraftShouldBePreserved === "function" ? nativeRedDraftShouldBePreserved : undefined; globalThis.__availableNpcTemplates = typeof availableNpcTemplates === "function" ? availableNpcTemplates : undefined;`, sandbox, { filename: sourcePath });
 
@@ -119,13 +117,12 @@ test("scene transcript is above a dedicated composer in the scene markup", () =>
   assert.match(scene, /class="play-panel solo-action-panel scene-composer"/);
 });
 
-test("active scene fills the viewport while transcript scrolls above the fixed composer", () => {
-  assert.match(css, /\.game-view:has\(#scene-section:not\(\[hidden\]\)\)[^{]*\{[^}]*height:\s*100dvh/s);
-  assert.match(css, /#scene-section:not\(\[hidden\]\)[^{]*\{[^}]*display:\s*flex[^}]*padding-bottom:\s*0/s);
-  assert.match(css, /\.scene-feed\s*\{[^}]*flex:\s*1\s+1\s+0[^}]*min-height:\s*0[^}]*max-height:\s*none/s);
-  assert.match(css, /\.scene-composer\s*\{[^}]*flex:\s*0\s+0\s+auto/s);
-  assert.match(css, /\.game-view:has\(#scene-section:not\(\[hidden\]\)\)\s+\.provider-card\[data-page="scene"\]\s*\{[^}]*display:\s*none/s);
-  assert.match(css, /#scene-section:not\(\[hidden\]\)\s*\{[^}]*grid-column:\s*1;[^}]*height:\s*100%/s);
+test("active scene keeps the transcript above a sticky composer on mobile", () => {
+  assert.match(css, /\.scene-section\s*\{[^}]*min-height:/s);
+  assert.match(css, /\.scene-dock\s*\{[^}]*position:\s*sticky/s);
+  assert.match(css, /\.scene-feed\s*\{[^}]*display:\s*flex/s);
+  assert.match(css, /\.action-form textarea\s*\{[^}]*min-height:/s);
+  assert.match(css, /\.nav-rail\s*\{[^}]*position:\s*fixed/s);
 });
 
 test("initiative dialog exposes reusable NPC templates and saves custom tracker rows", () => {
@@ -155,7 +152,7 @@ test("campaign backup UI exports and restores a full campaign with replacement w
   assert.match(source, /function exportCampaignPayload\(session\)/);
   assert.match(source, /function parseCampaignBackup\(text\)/);
   assert.match(source, /\/api\/session\/backup\/restore/);
-  assert.match(css, /\.campaign-backup-dialog\s+\.icon-button\s*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px/s);
+  assert.match(css, /\.icon-button\s*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px/s);
 });
 
 test("initiative NPC template copies validated combat stats into a new tracker row", () => {
@@ -224,18 +221,30 @@ test("native RED draft remains available when no campaign character exists", () 
   assert.equal(preserve(null, ""), false);
 });
 
-test("Kuznitsa host exposes an explicit save-and-return action", () => {
-  assert.match(html, /id="kuznitsa-save-return"/);
-  assert.match(html, /Сохранить[^<]{0,40}в игру/);
-  assert.match(source, /async function saveNativeRedAndReturn\(\)/);
+test("character sheet dialog is a native editor opened from the character panel", () => {
+  assert.match(html, /id="character-dialog"/);
+  assert.match(html, /id="character-template"/);
+  assert.match(source, /function openCharacterDialog\(\)/);
+  assert.match(source, /\$\("character-dialog"\)\.showModal\(\)/);
+  assert.doesNotMatch(html, /kuznitsa-dialog/);
 });
 
-test("missing RED nickname from the sheet returns through the builder to the identity page", () => {
-  const focusName = source.match(/function focusNativeRedName\(\) \{[\s\S]*?\n\}/)?.[0] || "";
-  assert.match(focusName, /searchParams\.set\("builder", "1"\)/);
-  assert.match(focusName, /addEventListener\("load"/);
-  assert.match(kuznitsaSource, /const startAtBuilder = hostParams\.get\('builder'\) === '1'/);
-  assert.match(kuznitsaSource, /return use\(id, selected, startAtBuilder \? 0 : 8\)/);
+test("campaign picker, saved campaigns, map, rules and GM memory containers exist", () => {
+  assert.match(html, /id="campaign-grid"/);
+  assert.match(html, /id="campaign-selected"/);
+  assert.match(html, /id="saved-campaigns"/);
+  assert.match(html, /id="open-map"/);
+  assert.match(html, /id="map-dialog"/);
+  assert.match(html, /id="rules-body"/);
+  assert.match(html, /id="gm-memory-list"/);
+  assert.match(source, /function renderCampaignPicker\(\)/);
+  assert.match(source, /function activateCampaign\(campaignId\)/);
+  assert.match(source, /function openMapDialog\(\)/);
+  assert.match(source, /function renderRulesDigest\(\)/);
+});
+
+test("a pending GM check locks the target field", () => {
+  assert.match(source, /\$\("roll-target"\)\.disabled = true;/);
 });
 
 test("native RED sheet updates campaign fields and preserves legacy structured sheet data", () => {
