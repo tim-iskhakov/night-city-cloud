@@ -8,7 +8,7 @@ const ui = fs.readFileSync(path.join(root, 'night-city-ui.css'), 'utf8');
 
 test('solo surface loads the shared Night City design system', () => {
   const html = fs.readFileSync(path.join(root, 'solo.html'), 'utf8');
-  assert.match(html, /<link rel="stylesheet" href="\/night-city-ui\.css">/);
+  assert.match(html, /<link rel="stylesheet" href="\.\/night-city-ui\.css">/);
   assert.ok(!html.includes('solo.css'), 'legacy solo.css link is gone');
   assert.ok(!html.includes('styles.css'), 'legacy styles.css link is gone');
   assert.ok(!html.includes('night-city-theme.css'), 'legacy theme link is gone');

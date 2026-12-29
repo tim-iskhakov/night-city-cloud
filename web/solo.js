@@ -739,7 +739,7 @@ function renderRulesDigest() {
 }
 function openMapDialog() {
   const frame = $("map-frame");
-  if (frame && !app.mapLoaded) { frame.src = "/map/index.html"; app.mapLoaded = true; }
+  if (frame && !app.mapLoaded) { frame.src = "./map/index.html"; app.mapLoaded = true; }
   $("map-dialog").showModal();
 }
 function renderTracker(session = app.session) {
