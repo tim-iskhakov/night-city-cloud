@@ -1,0 +1,14 @@
+# Локальная база кампаний и секреты — не коммитить
+data/*.sqlite3
+*.sqlite3
+*.db
+.env
+.env.*
+*.pem
+*.key
+*.p12
+auth.json
+__pycache__/
+*.pyc
+.DS_Store
+node_modules/

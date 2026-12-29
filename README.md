@@ -7,7 +7,7 @@
 ## Запуск
 
 ```bash
-cd /Users/iskhakov/Work/night-city-cloud/app
+cd ~/Work/night-city-cloud/app
 python3 launch_with_hermes.py            # ИИ-мастер через Hermes CLI (openkodo/deepseek-v4.1-flash-1214)
 python3 launch_with_hermes.py --host 0.0.0.0   # доступ с телефона/планшета в той же сети или Tailscale
 python3 server.py                        # без ИИ-мастера (интерфейс, кампании, броски работают)
