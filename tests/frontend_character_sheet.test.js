@@ -252,6 +252,9 @@ test("Kuznitsa fork is RED-only and mounts without an iframe", () => {
   const loader = fs.readFileSync(path.join(__dirname, "..", "web", "kuznitsa-loader.js"), "utf8");
   assert.match(loader, /attachShadow\(\{ mode: "open" \}\)/);
   assert.match(loader, /__kzShadowRoot/);
+  assert.match(loader, /touch-action:\s*pan-y pinch-zoom/);
+  assert.match(loader, /:is\(input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\), select, textarea\)[\s\S]*font-size:\s*16px/);
+  assert.doesNotMatch(loader, /touch-action:\s*pan-y;/);
   assert.match(kuznitsaSource, /import \{ kzDocument as document \} from '\.\/kz-dom\.js'/);
   const index = fs.readFileSync(path.join(__dirname, "..", "web", "kuznitsa", "index.html"), "utf8");
   assert.doesNotMatch(index, /dnd-14\.css|pf2\.css/);
@@ -277,6 +280,41 @@ test("campaign picker, saved campaigns, map, rules and GM memory containers exis
   assert.match(source, /function activateCampaign\(campaignId\)/);
   assert.match(source, /function openMapDialog\(\)/);
   assert.match(source, /function renderRulesDigest\(\)/);
+  assert.match(source, /frame\.src = "\.\/map\/index\.html\?campaign=1"/);
+  assert.match(source, /night-city-campaign-points/);
+});
+
+test("campaign map mode hides global POIs and forces the Russian campaign view", () => {
+  const mapSource = fs.readFileSync(path.join(__dirname, "..", "..", "external", "night-city-map", "src", "main.ts"), "utf8");
+  assert.match(mapSource, /const campaignMode = new URLSearchParams\(window\.location\.search\)\.get\('campaign'\) === '1'/);
+  assert.match(mapSource, /markerLayer\.setVisible\(!campaignMode && !gpsActive\)/);
+  assert.match(mapSource, /labelLayer\.setVisible\(!campaignMode && !gpsActive\)/);
+  assert.match(mapSource, /let selectedLanguage = campaignMode \? 'ru' : language\.value/);
+  assert.match(mapSource, /event\.data\?\.type === 'night-city-campaign-points'/);
+});
+
+test("GM network failures are converted into Russian recovery guidance", () => {
+  assert.match(source, /Соединение с сервером прервалось\. Ход мог сохраниться/);
+  assert.match(source, /Не отправляй ход повторно/);
+  assert.match(source, /const GM_REQUEST_TIMEOUT_MS = 100000;/);
+  assert.match(source, /timeoutMs: GM_REQUEST_TIMEOUT_MS/);
+  assert.match(source, /async function recoverGmAfterNetworkIssue\(\)/);
+  assert.doesNotMatch(source, /timeoutMs: 55000/);
+});
+
+test("scene view and GM replies scroll to the latest action and input", () => {
+  assert.match(source, /function scrollSceneToLatest\(\)/);
+  assert.match(source, /const target = document\.querySelector\("\.scene-dock"\)/);
+  assert.match(source, /target\?\.scrollIntoView\?\.\(\{ block: "end", inline: "nearest", behavior: "instant" \}\)/);
+  assert.match(source, /if \(view === "scene"\) scrollSceneToLatest\(\);/);
+  assert.match(source, /feed\.scrollTop = feed\.scrollHeight;\s*\n\s*scrollSceneToLatest\(\);/);
+  assert.match(source, /window\.scrollTo\(\{ top: maxTop, behavior: "instant" \}\)/);
+  assert.match(source, /focusLatest\(\);\s*\n\s*window\.requestAnimationFrame\(focusLatest\);\s*\n\s*window\.setTimeout\(focusLatest, 60\);/);
+  assert.match(source, /ИИ-мастер ещё готовит ответ/);
+  assert.match(source, /button\.textContent = pendingInfo\?\.fromRoll \? "Продолжить после броска →" : "Продолжить сцену →";/);
+  assert.match(html, /id="retry-ai"[^>]*>Продолжить сцену →</);
+  assert.match(source, /«Продолжить после броска»/);
+  assert.match(source, /«Продолжить сцену»/);
 });
 
 test("a pending GM check locks the target field", () => {
@@ -354,7 +392,7 @@ test("composer is locked without a character and the reply-hint wording is unifi
   assert.match(html, /aria-labelledby="action-title"/);
   assert.match(html, /id="action-title"/);
   assert.match(source, /Ответ появится здесь и сохранится в журнале\./);
-  assert.match(html, /id="retry-ai"[^>]*>[^<]*Повторить последний ход/);
+  assert.match(html, /id="retry-ai"[^>]*>[^<]*Продолжить сцену/);
   assert.match(html, /id="no-character-hint"/);
 });
 

@@ -1,5 +1,7 @@
 const $ = (id) => document.getElementById(id);
-const app = { session: null, ai: { configured: false }, busy: false, lastToast: 0, skillCatalog: [], characterPresets: null, catalog: [], campaigns: [], activeCampaignId: null, rulesDigest: null, selectedCampaignId: null, mapLoaded: false, activeView: null, characterPresetApplied: false, nativeCharacterId: null, nativeSaveTimer: 0, nativeSavePromise: Promise.resolve(), pendingTurnRequestId: null, pendingTurnFingerprint: null, pendingRollRequestId: null, pendingRollFingerprint: null, pendingAttackRequestId: null, pendingAttackFingerprint: null, pendingSessionRequestId: null, pendingSessionFingerprint: null };
+const GM_REQUEST_TIMEOUT_MS = 100000;
+const SESSION_REFRESH_TIMEOUT_MS = 12000;
+const app = { session: null, ai: { configured: false }, busy: false, lastToast: 0, turnNotice: "", skillCatalog: [], characterPresets: null, catalog: [], campaigns: [], activeCampaignId: null, rulesDigest: null, selectedCampaignId: null, mapLoaded: false, activeView: null, characterPresetApplied: false, nativeCharacterId: null, nativeSaveTimer: 0, nativeSavePromise: Promise.resolve(), pendingTurnRequestId: null, pendingTurnFingerprint: null, pendingRollRequestId: null, pendingRollFingerprint: null, pendingAttackRequestId: null, pendingAttackFingerprint: null, pendingSessionRequestId: null, pendingSessionFingerprint: null };
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
@@ -234,16 +236,103 @@ function showToast(message, isError = false) {
   app.lastToast = window.setTimeout(() => toast.classList.remove("show"), 3000);
 }
 async function api(url, options = {}) {
-  const response = await fetch(url, { ...options, headers: { "Content-Type": "application/json", ...(options.headers || {}) } });
-  let body = {};
-  try { body = await response.json(); } catch { /* an empty response is handled below */ }
-  if (!response.ok) {
-    const error = new Error(body.error || `Ошибка сервера (${response.status})`);
-    error.body = body;
-    error.status = response.status;
-    throw error;
+  const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 15000;
+  const controller = new AbortController();
+  const externalSignal = options.signal;
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener("abort", () => controller.abort(), { once: true });
   }
-  return body;
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  const requestOptions = { ...options, signal: controller.signal, headers: { "Content-Type": "application/json", ...(options.headers || {}) } };
+  delete requestOptions.timeoutMs;
+  try {
+    const response = await fetch(url, requestOptions);
+    let body = {};
+    try { body = await response.json(); } catch { /* an empty response is handled below */ }
+    if (!response.ok) {
+      const error = new Error(body.error || `Ошибка сервера (${response.status})`);
+      error.body = body;
+      error.status = response.status;
+      throw error;
+    }
+    return body;
+  } catch (error) {
+    if (error?.body) throw error;
+    const isGmRequest = /\/api\/session\/(?:turn|retry|roll|combat\/attack)$/.test(url);
+    const message = error?.name === "AbortError"
+      ? isGmRequest
+        ? "ИИ-мастер отвечает дольше обычного. Не отправляй ход повторно — результат проверяется и сохранится автоматически."
+        : "Сервер отвечает слишком долго. Проверь соединение и повтори действие."
+      : isGmRequest
+        ? "Соединение с сервером прервалось. Ход мог сохраниться — не отправляй его повторно, сначала обнови состояние игры."
+        : "Не удалось связаться с сервером. Проверь, что игра запущена, и повтори действие.";
+    const wrapped = new Error(message);
+    wrapped.network = true;
+    wrapped.cause = error;
+    wrapped.status = 0;
+    throw wrapped;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+function scrollSceneToLatest() {
+  if (app.activeView !== "scene") return;
+  const focusLatest = () => {
+    const feed = $("scene-feed");
+    if (feed) feed.scrollTop = feed.scrollHeight;
+    const target = document.querySelector(".scene-dock") || feed || $("scene-section");
+    target?.scrollIntoView?.({ block: "end", inline: "nearest", behavior: "instant" });
+    if (feed) feed.scrollTop = feed.scrollHeight;
+    const scroller = document.scrollingElement;
+    if (scroller) {
+      const maxTop = Math.max(0, scroller.scrollHeight - window.innerHeight);
+      if (window.scrollY < maxTop) window.scrollTo({ top: maxTop, behavior: "instant" });
+    }
+  };
+  focusLatest();
+  window.requestAnimationFrame(focusLatest);
+  window.setTimeout(focusLatest, 60);
+}
+function pendingActionInfo(session = app.session) {
+  const events = Array.isArray(session?.events) ? session.events : [];
+  const answered = new Set(events.filter((event) => event.kind === "gm").map((event) => event.replyTo).filter(Boolean));
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index];
+    if (event.kind !== "action" || answered.has(event.id)) continue;
+    const previous = [...events.slice(0, index)].reverse().find((item) => ["action", "gm", "roll"].includes(item.kind));
+    return {
+      event,
+      fromRoll: previous?.kind === "roll" && String(event.text || "").startsWith("Результат запрошенной проверки"),
+    };
+  }
+  return null;
+}
+async function refreshSessionFromServer() {
+  const result = await api("/api/session", { timeoutMs: SESSION_REFRESH_TIMEOUT_MS });
+  app.ai = result.ai || app.ai;
+  if (result.session) {
+    app.session = result.session;
+    renderSession();
+  }
+  return result;
+}
+async function recoverGmAfterNetworkIssue() {
+  if (!app.session) return false;
+  app.turnNotice = "Проверяю сохранённый ход…";
+  renderSession();
+  try {
+    await refreshSessionFromServer();
+    if (pendingActionInfo(app.session)) {
+      app.turnNotice = "ИИ-мастер ещё готовит ответ. Нажми «Продолжить сцену», чтобы запросить его снова.";
+      renderSession();
+    }
+    return true;
+  } catch {
+    app.turnNotice = "Ход мог сохраниться. Нажми «Продолжить сцену», чтобы проверить ответ ИИ-мастера.";
+    renderSession();
+    return false;
+  }
 }
 function setActiveView(view) {
   const validViews = new Set(["scene", "character", "tracker", "journal", "roll"]);
@@ -263,6 +352,7 @@ function setActiveView(view) {
     const buttonRect = activeButton.getBoundingClientRect();
     nav.scrollLeft += buttonRect.left - navRect.left - (nav.clientWidth - buttonRect.width) / 2;
   }
+  if (view === "scene") scrollSceneToLatest();
 }
 function showSession(session) {
   app.session = session;
@@ -289,9 +379,6 @@ function renderAIStatus() {
   $("provider-copy").textContent = ai.configured
     ? `Подключена модель ${ai.model}. Запросы к ведущему отправляются с сервера.`
     : "Ответы не имитируются. Запусти игру через launch_with_hermes.py, чтобы подключить модель Hermes.";
-  $("ai-status-title").textContent = ai.configured ? `ИИ-мастер подключён · ${ai.model}` : "ИИ-мастер пока не подключён";
-  $("ai-status-message").textContent = ai.message || "Запусти игру через launch_with_hermes.py, чтобы подключить модель Hermes.";
-  $("ai-status").classList.toggle("ai-ready", Boolean(ai.configured));
   $("start-ai-message").classList.toggle("is-ready", Boolean(ai.configured));
 }
 function timeLabel(value) {
@@ -321,6 +408,7 @@ function renderSceneFeed(events = []) {
   const visible = events.filter((event) => ["action", "gm", "roll", "combat"].includes(event.kind)).slice(-12);
   if (!visible.length) {
     feed.innerHTML = '<div class="scene-empty">Здесь появятся твои действия, ответы ИИ-мастера и важные изменения сцены.</div>';
+    scrollSceneToLatest();
     return;
   }
   feed.innerHTML = visible.map((event) => {
@@ -330,6 +418,7 @@ function renderSceneFeed(events = []) {
     return `<article class="scene-entry scene-entry-${escapeHtml(event.kind)}"><div class="scene-entry-meta"><span>${eventType(event.kind)}</span><time>${timeLabel(event.at)}</time></div><div class="scene-entry-text">${text}</div></article>`;
   }).join("");
   feed.scrollTop = feed.scrollHeight;
+  scrollSceneToLatest();
 }
 function pendingRollRequest(session = app.session) {
   for (const event of [...(session?.events || [])].reverse()) {
@@ -761,13 +850,36 @@ function renderRulesDigest() {
   if (!sections.length) { body.innerHTML = '<p class="panel-note">Справочник пока пуст.</p>'; return; }
   body.innerHTML = sections.map((section, index) => `<section><span class="rule-number">${String(index + 1).padStart(2, "0")}</span><div><h3>${escapeHtml(section.title)}</h3><p>${escapeHtml(section.summary)}</p>${Array.isArray(section.points) && section.points.length ? `<ul>${section.points.map((point) => `<li>${escapeHtml(point)}</li>`).join("")}</ul>` : ""}<small>${escapeHtml(section.pages || "")}</small></div></section>`).join("") + '<div class="rules-caveat">Справочник — краткая выжимка правил. Полные формулировки смотри в «Основной книге правил Cyberpunk RED v1.3».</div>';
 }
+function campaignMapPoints(session = app.session) {
+  const points = session?.tracker?.mapPoints;
+  return Array.isArray(points) ? points.filter((point) => point && point.id) : [];
+}
+function syncCampaignMap() {
+  const frame = $("map-frame");
+  if (!frame?.contentWindow) return;
+  frame.contentWindow.postMessage({
+    type: "night-city-campaign-points",
+    points: campaignMapPoints().map((point) => ({
+      id: point.id,
+      name: point.name,
+      brief: point.brief || "",
+      x: point.x,
+      y: point.y,
+    })),
+  }, window.location.origin);
+}
 function openMapDialog() {
   const frame = $("map-frame");
-  if (frame && !app.mapLoaded) { frame.src = "./map/index.html"; app.mapLoaded = true; }
+  if (frame && !app.mapLoaded) {
+    frame.addEventListener("load", syncCampaignMap, { once: true });
+    frame.src = "./map/index.html?campaign=1";
+    app.mapLoaded = true;
+  }
   $("map-dialog").showModal();
+  window.setTimeout(syncCampaignMap, 0);
 }
 function renderTracker(session = app.session) {
-  const tracker = session?.tracker || { objective: "Найти памятную куртку", clues: [], contacts: [] };
+  const tracker = session?.tracker || { objective: "Найти памятную куртку", clues: [], contacts: [], mapPoints: [] };
   const lifecycle = session?.lifecycle || { status: "active", phase: "hook", endingSummary: "" };
   const phaseLabel = CAMPAIGN_PHASE_LABEL[lifecycle.phase] || CAMPAIGN_PHASE_LABEL.hook;
   $("tracker-lifecycle").textContent = lifecycle.status === "completed" ? `Завершена · ${phaseLabel}` : `${phaseLabel} · кампания продолжается`;
@@ -782,6 +894,10 @@ function renderTracker(session = app.session) {
   $("tracker-contacts").innerHTML = contacts.length
     ? contacts.map((contact) => `<li><span class="tracker-contact-name">${escapeHtml(contact?.name || "Контакт")}</span>${contact?.detail ? ` <span class="tracker-contact-detail">— ${escapeHtml(contact.detail)}</span>` : ""}</li>`).join("")
     : '<li class="tracker-empty">Контактов пока нет.</li>';
+  const mapPoints = campaignMapPoints(session);
+  $("tracker-map-points").innerHTML = mapPoints.length
+    ? mapPoints.map((point) => `<li><span class="tracker-contact-name">${escapeHtml(point.name)}</span>${point.brief ? ` <span class="tracker-contact-detail">— ${escapeHtml(point.brief)}</span>` : ""}</li>`).join("")
+    : '<li class="tracker-empty">Места ещё не открыты.</li>';
   renderPhaseTrack(lifecycle);
   renderGmMemory(session);
   const proposals = (session?.events || []).filter((event) => event.kind === "gm" && event.stateProposalStatus === "pending" && event.stateProposal);
@@ -797,6 +913,7 @@ function renderTracker(session = app.session) {
     if (proposal.objective) details.push(`Цель: ${proposal.objective}`);
     if (proposal.addClues?.length) details.push(`Зацепки: ${proposal.addClues.join("; ")}`);
     if (proposal.addContacts?.length) details.push(`Контакты: ${proposal.addContacts.map((contact) => contact.name).join(", ")}`);
+    if (proposal.addPlaces?.length) details.push(`Места на карте: ${proposal.addPlaces.join(", ")}`);
     if (proposal.phase) details.push(`Фаза: ${CAMPAIGN_PHASE_LABEL[proposal.phase] || proposal.phase}`);
     if (proposal.ending) details.push(`Финал: ${proposal.ending}`);
     const acceptLabel = proposal.ending ? "Подтвердить финал" : "Принять";
@@ -960,16 +1077,17 @@ function renderSession() {
   renderCharacter(app.session.character);
   renderInitiative(app.session.combat);
   renderTracker(app.session);
+  syncCampaignMap();
   renderEvents(app.session.events || []);
   renderSceneFeed(app.session.events || []);
   renderPendingRoll();
   renderAIStatus();
-  const events = app.session.events || [];
-  const answered = new Set(events.filter((event) => event.kind === "gm").map((event) => event.replyTo).filter(Boolean));
-  const pendingAction = [...events].reverse().find((event) => event.kind === "action" && !answered.has(event.id));
+  const pendingActionState = pendingActionInfo(app.session);
+  const pendingAction = pendingActionState?.event || null;
   const laterReply = Boolean(pendingAction);
   const hasHero = Boolean(app.session.character);
   $("retry-ai").hidden = !pendingAction || !app.ai?.configured || completed;
+  $("retry-ai").textContent = pendingActionState?.fromRoll ? "Продолжить после броска →" : "Продолжить сцену →";
   $("action-text").disabled = !hasHero || completed || laterReply || Boolean(pendingRollRequest(app.session)) || app.busy;
   $("send-turn").disabled = !hasHero || completed || laterReply || Boolean(pendingRollRequest(app.session)) || app.busy;
   $("action-hint").textContent = !hasHero
@@ -977,11 +1095,15 @@ function renderSession() {
     : completed
       ? "Кампания завершена. Итог сохранён в журнале; начни новую кампанию для новой истории."
       : pendingAction
-        ? "Предыдущий ход ещё не получил ответ. Повтори его кнопкой «Повторить последний ход»."
+        ? (app.turnNotice || (pendingActionState.fromRoll
+          ? "Результат броска сохранён. Нажми «Продолжить после броска», чтобы ИИ-мастер продолжил сцену."
+          : "ИИ-мастер не ответил на последний ход. Нажми «Продолжить сцену», чтобы повторить запрос без нового действия."))
         : pendingRollRequest(app.session)
           ? "ИИ-мастер ждёт результат проверки — передай бросок в разделе «Бросок d10»."
           : (app.ai?.configured ? "Ответ появится здесь и сохранится в журнале." : "Действие сохранится; ответ появится после настройки модели.");
   $("sync-status").innerHTML = '<span class="pulse"></span> ЛОКАЛЬНО СОХРАНЕНО';
+  if (!pendingAction) app.turnNotice = "";
+  if (app.activeView === "scene") scrollSceneToLatest();
 }
 async function loadState() {
   const result = await api("/api/session");
@@ -1143,11 +1265,12 @@ async function submitTurn(event) {
   $("send-turn").textContent = "ИИ-мастер отвечает…";
   $("action-hint").textContent = "Сцену обрабатывает сервер. Не отправляй ход повторно.";
   try {
-    const result = await api("/api/session/turn", { method: "POST", body: JSON.stringify({ text, requestId }) });
+    const result = await api("/api/session/turn", { method: "POST", body: JSON.stringify({ text, requestId }), timeoutMs: GM_REQUEST_TIMEOUT_MS });
     app.session = result.session;
     app.ai = result.ai || app.ai;
     app.pendingTurnRequestId = null;
     app.pendingTurnFingerprint = null;
+    app.turnNotice = "";
     $("action-text").value = "";
     renderSession();
   } catch (error) {
@@ -1161,6 +1284,8 @@ async function submitTurn(event) {
       if (error.status !== 409) $("action-text").value = "";
       renderSession();
     }
+    if (error.network) await recoverGmAfterNetworkIssue();
+    else if (error.body?.action) app.turnNotice = "Ход сохранён, но ИИ-мастер не ответил. Нажми «Продолжить сцену».";
     showToast(error.message, true);
   } finally {
     app.busy = false;
@@ -1527,7 +1652,7 @@ async function submitRoll(event) {
   button.disabled = true;
   button.textContent = request ? "Передаю результат ИИ-мастеру…" : "Бросаю кубик…";
   try {
-    const result = await api("/api/session/roll", { method: "POST", body: JSON.stringify({ ...rollPayload, requestId }) });
+    const result = await api("/api/session/roll", { method: "POST", body: JSON.stringify({ ...rollPayload, requestId }), timeoutMs: GM_REQUEST_TIMEOUT_MS });
     app.session = result.session;
     app.ai = result.ai || app.ai;
     app.pendingRollRequestId = null;
@@ -1546,6 +1671,8 @@ async function submitRoll(event) {
       app.pendingRollFingerprint = null;
       renderSession();
     }
+    if (error.network) await recoverGmAfterNetworkIssue();
+    else if (error.body?.action) app.turnNotice = "Результат броска сохранён, но ИИ-мастер не ответил. Нажми «Продолжить после броска».";
     showToast(error.body?.action
       ? `Бросок сохранён, но ИИ-мастер не ответил: ${error.message}`
       : error.message, true);
@@ -1560,11 +1687,29 @@ async function retryAI() {
   button.disabled = true;
   button.textContent = "ИИ-мастер отвечает…";
   try {
-    const result = await api("/api/session/retry", { method: "POST", body: "{}" });
+    const result = await api("/api/session/retry", { method: "POST", body: "{}", timeoutMs: GM_REQUEST_TIMEOUT_MS });
     app.session = result.session;
+    app.ai = result.ai || app.ai;
+    app.turnNotice = "";
     renderSession();
-  } catch (error) { showToast(error.message, true); }
-  finally { button.disabled = false; button.textContent = "Повторить последний ход →"; }
+  } catch (error) {
+    if (error.body?.session) {
+      app.session = error.body.session;
+      app.ai = error.body.ai || app.ai;
+      renderSession();
+    }
+    if (error.network) await recoverGmAfterNetworkIssue();
+    else if (error.body?.error) {
+      app.turnNotice = error.message;
+      if (app.session) renderSession();
+    }
+    showToast(error.message, true);
+  }
+  finally {
+    const pendingInfo = pendingActionInfo(app.session);
+    button.disabled = false;
+    button.textContent = pendingInfo?.fromRoll ? "Продолжить после броска →" : "Продолжить сцену →";
+  }
 }
 async function resolveTrackerProposal(proposalId, action, button) {
   const card = button.closest(".tracker-proposal");
@@ -1690,6 +1835,7 @@ async function submitWeaponAttack(event) {
     const result = await api("/api/session/combat/attack", {
       method: "POST",
       body: JSON.stringify({ ...attackPayload, requestId }),
+      timeoutMs: GM_REQUEST_TIMEOUT_MS,
     });
     app.session = result.session;
     app.ai = result.ai || app.ai;
@@ -1714,6 +1860,7 @@ async function submitWeaponAttack(event) {
       renderSession();
       if (error.body.roll || error.body.attackAlreadyApplied) $("weapon-attack-dialog").close();
     }
+    if (error.network) await recoverGmAfterNetworkIssue();
     showToast(error.body?.attackAlreadyApplied
       ? "Повтор не выполнен: эта атака уже записана в журнале."
       : error.body?.roll

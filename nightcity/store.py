@@ -22,7 +22,7 @@ from .config import (
     CAMPAIGN_STATE_VERSION, MAX_EVENTS, MAX_RESTORE_EVENTS, MAX_RESTORE_ARCHIVED_EVENTS,
 )
 from .content import (
-    CAMPAIGN_CATALOG, RULES_DIGEST, _campaign_problems, campaign_public_meta,
+    CAMPAIGN_CATALOG, RULES_DIGEST, _campaign_problems, campaign_public_meta, campaign_map_points,
     normalize_skill_name, find_skill, build_character_preset, now_iso, new_tracker,
     red_scene_systems_for_gm, character_for_gm, roll_weapon_damage, resolve_check,
     wound_state, parse_roll_directive, parse_campaign_update, parse_remember_directives,
@@ -162,9 +162,35 @@ class GameStore:
                 if not isinstance(library.get(key), list):
                     library[key] = []
                     changed = True
-        if not isinstance(state.get("tracker"), dict):
+        tracker = state.get("tracker")
+        if not isinstance(tracker, dict):
             state["tracker"] = new_tracker()
             changed = True
+        else:
+            if not isinstance(tracker.get("objective"), str):
+                tracker["objective"] = "Найти памятную куртку"
+                changed = True
+            for key in ("clues", "contacts"):
+                if not isinstance(tracker.get(key), list):
+                    tracker[key] = []
+                    changed = True
+            scenario = state.get("scenario")
+            catalog_campaign = CAMPAIGN_CATALOG.get(scenario, {}) if isinstance(scenario, str) else {}
+            points_by_id = {point["id"]: point for point in campaign_map_points(catalog_campaign)}
+            raw_points = tracker.get("mapPoints")
+            if not isinstance(raw_points, list):
+                raw_points = []
+            normalized_points = []
+            seen_points = set()
+            for raw_point in raw_points[:12]:
+                point_id = raw_point.get("id") if isinstance(raw_point, dict) else None
+                point = points_by_id.get(point_id)
+                if point is not None and point_id not in seen_points:
+                    normalized_points.append(dict(point))
+                    seen_points.add(point_id)
+            if tracker.get("mapPoints") != normalized_points:
+                tracker["mapPoints"] = normalized_points
+                changed = True
         memory = state.get("memory")
         if not isinstance(memory, dict):
             state["memory"] = new_campaign_memory()
@@ -658,6 +684,19 @@ class GameStore:
             for contact in start.get("contacts", [])
             if isinstance(contact, dict) and isinstance(contact.get("name"), str) and contact["name"].strip()
         ][:8]
+        points = campaign_map_points(campaign)
+        opening_text = " ".join(
+            str(opening.get(key) or "") for key in ("title", "location")
+        ).casefold()
+        initial_point = next(
+            (
+                point for point in points
+                if point["name"].casefold() in opening_text
+                or opening_text in point["name"].casefold()
+            ),
+            points[0] if points else None,
+        )
+        tracker["mapPoints"] = [dict(initial_point)] if initial_point else []
         state = {
             "id": uuid.uuid4().hex[:12],
             "schemaVersion": CAMPAIGN_STATE_VERSION,
@@ -1100,6 +1139,27 @@ class GameStore:
             self._save(state)
             return event
 
+    @staticmethod
+    def _apply_tracker_map_points(state: dict, tracker: dict, proposal: dict) -> None:
+        scenario = state.get("scenario")
+        campaign = CAMPAIGN_CATALOG.get(scenario, {}) if isinstance(scenario, str) else {}
+        points_by_id = {point["id"]: point for point in campaign_map_points(campaign)}
+        current = tracker.get("mapPoints") if isinstance(tracker.get("mapPoints"), list) else []
+        normalized = []
+        seen = set()
+        for raw_point in current[:12]:
+            point_id = raw_point.get("id") if isinstance(raw_point, dict) else None
+            point = points_by_id.get(point_id)
+            if point is not None and point_id not in seen:
+                normalized.append(dict(point))
+                seen.add(point_id)
+        for point_id in proposal.get("addPlaces", []):
+            point = points_by_id.get(point_id)
+            if point is not None and point_id not in seen:
+                normalized.append(dict(point))
+                seen.add(point_id)
+        tracker["mapPoints"] = normalized[:12]
+
     def update_tracker(self, payload: dict) -> dict:
         if not isinstance(payload, dict):
             raise ValueError("Изменения трекера должны быть объектом")
@@ -1120,6 +1180,8 @@ class GameStore:
                 tracker["clues"] = []
             if not isinstance(tracker.get("contacts"), list):
                 tracker["contacts"] = []
+            if not isinstance(tracker.get("mapPoints"), list):
+                tracker["mapPoints"] = []
             if proposal.get("objective"):
                 tracker["objective"] = proposal["objective"]
             existing_clues = {str(item).casefold() for item in tracker["clues"]}
@@ -1136,6 +1198,7 @@ class GameStore:
                 else:
                     tracker["contacts"].append(contact)
                     existing_contacts[key] = contact
+            self._apply_tracker_map_points(state, tracker, proposal)
             state["events"].append(self._event("system", "Система", text="Трекер обновлён игроком."))
             self._save(state)
             return json.loads(json.dumps(state, ensure_ascii=False))
@@ -1167,6 +1230,8 @@ class GameStore:
                     tracker["clues"] = []
                 if not isinstance(tracker.get("contacts"), list):
                     tracker["contacts"] = []
+                if not isinstance(tracker.get("mapPoints"), list):
+                    tracker["mapPoints"] = []
                 if proposal.get("objective"):
                     tracker["objective"] = proposal["objective"]
                 existing_clues = {str(item).casefold() for item in tracker["clues"]}
@@ -1183,6 +1248,7 @@ class GameStore:
                     else:
                         tracker["contacts"].append(contact)
                         existing_contacts[key] = contact
+                self._apply_tracker_map_points(state, tracker, proposal)
                 proposed_phase = proposal.get("phase")
                 if proposed_phase:
                     current_phase = lifecycle.get("phase", "hook")

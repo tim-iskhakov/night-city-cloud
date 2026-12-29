@@ -24,8 +24,34 @@ async function ensureMounted(container) {
   const shadow = container.attachShadow({ mode: "open" });
   const styleLinks = styles.map((href) => `<link rel="stylesheet" href="${href}">`).join("");
   const embedStyle = `<style>
-    :host { display: block; height: 100%; min-height: 0; }
-    .kz-body { height: 100%; overflow: auto; background: #0f131c; color: #e8e6df; }
+    :host {
+      display: block;
+      height: 100%;
+      min-height: 0;
+      max-height: 100%;
+      min-width: 0;
+      overflow: hidden;
+    }
+    #kz-app { display: block; height: 100%; min-height: 0; max-height: 100%; overflow: hidden; }
+    .kz-body {
+      height: 100%;
+      min-height: 0;
+      max-height: 100%;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      /* Keep vertical scrolling, but do not trap pinch zoom in the builder. */
+      touch-action: pan-y pinch-zoom;
+      background: #0f131c;
+      color: #e8e6df;
+    }
+    @media (max-width: 700px) {
+      /* Mobile browsers zoom focused controls below 16px. */
+      .kz-body :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+        font-size: 16px;
+      }
+    }
     .kz-body > header, .kz-body > footer, #siteUpdate { display: none !important; }
     .kz-body main.wrap { max-width: none !important; padding: 10px 12px 28px !important; }
   </style>`;

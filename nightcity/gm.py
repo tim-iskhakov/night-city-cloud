@@ -23,7 +23,7 @@ from .config import (
     GM_CLI_OUTPUT_MAX_BYTES, GM_CLI_STDERR_MAX_BYTES, GM_CONTEXT_EVENT_LIMIT,
 )
 from .content import (
-    CAMPAIGN_CATALOG, new_campaign_lifecycle, new_tracker, _clip_prompt_text, _bounded_prompt_value,
+    CAMPAIGN_CATALOG, campaign_map_points, new_campaign_lifecycle, new_tracker, _clip_prompt_text, _bounded_prompt_value,
     _bounded_prompt_event, red_scene_systems_for_gm,
 )
 from .errors import AIConfigError, AIRequestError
@@ -58,6 +58,7 @@ def campaign_brief_for_gm(scenario: str, lifecycle: dict | None) -> dict:
     for index, beat in enumerate(beats):
         if beat.get("phase") == phase and index + 1 < len(beats):
             after = beats[index + 1]
+    map_points = campaign_map_points(campaign)
     brief = {
         "title": campaign.get("title", ""),
         "premise": gm.get("premise", ""),
@@ -67,7 +68,10 @@ def campaign_brief_for_gm(scenario: str, lifecycle: dict | None) -> dict:
             {"name": npc.get("name", ""), "role": npc.get("role", ""), "brief": npc.get("brief", ""), "voice": npc.get("voice", "")}
             for npc in gm.get("npcs", [])[:8]
         ],
-        "places": [{"name": place.get("name", ""), "brief": place.get("brief", "")} for place in gm.get("places", [])[:8]],
+        "places": [
+            {"id": point["id"], "name": point["name"], "brief": point["brief"]}
+            for point in map_points
+        ],
         "secrets": list(gm.get("secrets", []))[:6],
         "phase": {
             "id": phase,
@@ -189,7 +193,7 @@ class OpenAICompatibleGM:
             "Погони и NET-сцены считай частью текущей кампании: используй объект specialized_scene как состояние системы; не меняй состояние транспорта, целей, программ или раундов без действий игрока и подтверждённых результатов проверок. "
             "Используй только факты листа и кампании: не выдумывай персонажу предметы, связи, опыт или способности. "
             "Изменения персонажа и подтверждённые события кампании учитывай в следующих ответах. "
-            "В поле campaign_brief — бриф выбранной кампании для мастера: premise (вся правда сюжета), tone, runbook (как вести именно её), npcs, places, secrets, текущая фаза phase (её цель, указания и признак перехода advance) и иногда next_phase. "
+            "В поле campaign_brief — бриф выбранной кампании для мастера: premise (вся правда сюжета), tone, runbook (как вести именно её), npcs, places (у каждого места есть стабильный id), secrets, текущая фаза phase (её цель, указания и признак перехода advance) и иногда next_phase. "
             "Следуй брифу буквально: не противоречь ему, не раскрывай secrets раньше времени и веди игрока к признаку advance текущей фазы. "
             "Веди историю как ограниченную арку из четырёх фаз: hook (завязка) → investigation (расследование) → climax (кульминация) → resolution (развязка). "
             "Необязательные сцены можно обходить; как только признак advance выполнен, не тяни — переходи к следующей фазе. "
@@ -204,7 +208,7 @@ class OpenAICompatibleGM:
             "В конце ответа с запрошенной проверкой добавь отдельной строкой служебный маркер вида [[ROLL|skill=Восприятие|stat=INT|dv=15]]: укажи фактическое название навыка, код характеристики из INT/REF/DEX/TECH/COOL/WILL/LUCK/MOVE/BODY/EMP и число СЛ. "
             "Не добавляй эту строку, если не ждёшь бросок; за один ответ проси только одну проверку и после неё жди результат. "
             "Предлагай обновление трекера только когда сцена прямо установила новую цель, зацепку или контакт: не додумывай факты и не записывай предположения как подтверждённое. "
-            "После повествования добавь скрытый маркер [[STATE_UPDATE]] с JSON-объектом: используй только нужные ключи objective, addClues, addContacts, phase и (только для настоящего финала) ending. phase — один из hook, investigation, climax, resolution; меняй её только при подтверждённом переходе вперёд. ending — краткий итог 1–2 предложениями и допустим только вместе с phase=resolution; игрок должен принять или отклонить каждое предложение. Если нового подтверждённого факта или перехода фазы нет, маркер не добавляй. Закрой маркер [[/STATE_UPDATE]]. "
+            "После повествования добавь скрытый маркер [[STATE_UPDATE]] с JSON-объектом: используй только нужные ключи objective, addClues, addContacts, addPlaces, phase и (только для настоящего финала) ending. addPlaces — массив только стабильных id из campaign_brief.places; добавляй место лишь когда оно реально открыто или посещено в текущей сцене, не выдумывай названия и координаты. phase — один из hook, investigation, climax, resolution; меняй её только при подтверждённом переходе вперёд. ending — краткий итог 1–2 предложениями и допустим только вместе с phase=resolution; игрок должен принять или отклонить каждое предложение. Если нового подтверждённого факта или перехода фазы нет, маркер не добавляй. Закрой маркер [[/STATE_UPDATE]]. "
             "Если в сцене появился важный факт, который нужно помнить через много ходов (имя, договорённость, долг, улика, смерть НПС, местонахождение), добавь отдельной строкой маркер [[REMEMBER|краткий факт до 200 знаков]]: не более двух маркеров за ответ и не дублируй то, что уже есть в gm_memory.facts. "
             "Не выдумывай точные правила, если не уверен: обозначь неопределённость и попроси свериться с книгой. "
             "Используй только краткую собственную формулировку; не цитируй и не воспроизводи длинные фрагменты книг или сценариев. "

@@ -136,6 +136,70 @@ def campaign_catalog_public() -> list[dict]:
     return [campaign_public_meta(campaign) for campaign in CAMPAIGN_CATALOG.values()]
 
 
+# Stable map coordinates for campaign places. The map bundle uses a 6600 x
+# 10200 coordinate space; campaign data owns the place names and briefs.
+CAMPAIGN_MAP_LAYOUTS = {
+    "jacket": [
+        ("jacket-stans-warehouse", 4690.2, 5063.5),
+        ("jacket-toms-diner", 3827.7, 6414.8),
+        ("jacket-el-coyote", 3209.7, 3457.6),
+        ("jacket-bridge-station", 3822.9, 5995.3),
+        ("jacket-megabuilding-h4", 5200.0, 6200.0),
+        ("jacket-abandoned-town", 1900.0, 7100.0),
+        ("jacket-sunset-motel", 2500.0, 8300.0),
+        ("jacket-steel-vaquero-camp", 4100.0, 8500.0),
+        ("jacket-lizzies-bar", 3350.0, 4400.0),
+        ("jacket-megabuilding-h5-garage", 5600.0, 7600.0),
+    ],
+    "karaoke-night": [
+        ("karaoke-dancing-benny", 3300.0, 4500.0),
+        ("karaoke-benny-office", 3400.0, 4600.0),
+        ("karaoke-back-alley", 3500.0, 4700.0),
+        ("karaoke-coronado-ranch", 4800.0, 6800.0),
+    ],
+    "nothing-to-wear": [
+        ("nothing-tailor-torrell-chiang", 3000.0, 3800.0),
+        ("nothing-coronado-night-market", 4700.0, 6800.0),
+        ("nothing-haywood-industrial", 3600.0, 5600.0),
+        ("nothing-dv-rambling-rose", 3800.0, 5700.0),
+        ("nothing-command-center", 3900.0, 5800.0),
+    ],
+}
+
+
+def campaign_map_points(campaign: dict) -> list[dict]:
+    if not isinstance(campaign, dict):
+        return []
+    campaign_id = str(campaign.get("id") or "")
+    gm = campaign.get("gm")
+    places = gm.get("places", []) if isinstance(gm, dict) else []
+    layout = CAMPAIGN_MAP_LAYOUTS.get(campaign_id, [])
+    points = []
+    for index, place in enumerate(places[:12]):
+        if not isinstance(place, dict):
+            continue
+        name = place.get("name")
+        brief = place.get("brief", "")
+        if not isinstance(name, str) or not name.strip():
+            continue
+        if not isinstance(brief, str):
+            brief = ""
+        if index < len(layout):
+            point_id, x, y = layout[index]
+        else:
+            point_id = f"{campaign_id}-place-{index + 1}"
+            x = 900.0 + (index % 4) * 1300.0
+            y = 1200.0 + (index // 4) * 1700.0
+        points.append({
+            "id": point_id,
+            "name": name.strip(),
+            "brief": brief.strip(),
+            "x": float(x),
+            "y": float(y),
+        })
+    return points
+
+
 def normalize_skill_name(value: str) -> str:
     name = str(value or "").strip().casefold()
     return re.sub(r"\s*\(\s*[xх×]\s*2\s*\)\s*$", "", name, flags=re.IGNORECASE).strip()
@@ -176,7 +240,7 @@ def now_iso() -> str:
 
 
 def new_tracker() -> dict:
-    return {"objective": "Найти памятную куртку", "clues": [], "contacts": []}
+    return {"objective": "Найти памятную куртку", "clues": [], "contacts": [], "mapPoints": []}
 
 
 def red_scene_systems_for_gm(character: dict | None) -> dict:
@@ -385,6 +449,20 @@ def parse_campaign_update(text: str) -> tuple[str, dict | None]:
                 clean_contacts.append({"name": name, "detail": detail})
         if clean_contacts:
             proposal["addContacts"] = clean_contacts
+
+    places = raw.get("addPlaces")
+    if isinstance(places, list):
+        clean_places = []
+        for place_id in places[:12]:
+            if not isinstance(place_id, str):
+                continue
+            place_id = place_id.strip()
+            if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,80}", place_id):
+                continue
+            if place_id not in clean_places:
+                clean_places.append(place_id)
+        if clean_places:
+            proposal["addPlaces"] = clean_places
 
     phase = raw.get("phase")
     valid_phase = isinstance(phase, str) and phase in CAMPAIGN_PHASES

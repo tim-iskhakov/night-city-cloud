@@ -65,6 +65,7 @@
         <span class="viewer-badge">ИГРОК</span>
         <span id="sync-status" class="sync-status"><span class="pulse"></span> ЛОКАЛЬНО СОХРАНЕНО</span>
         <button id="campaign-backup-open" class="button button-share campaign-backup-open" type="button">Резервная копия</button>
+        <button id="open-ai-setup" class="button button-share ai-setup-button" type="button" aria-label="Открыть настройку ИИ">ИИ</button>
         <button id="new-campaign" class="button button-share" type="button">Кампании</button>
       </div>
     </header>
@@ -90,8 +91,7 @@
           <p id="scene-description" class="scene-description"></p>
           <div id="scene-feed" class="scene-feed" aria-live="polite"></div>
           <div class="scene-dock">
-            <div id="ai-status" class="ai-status"><span class="ai-status-mark">AI</span><div><b id="ai-status-title">ИИ-мастер проверяет подключение</b><span id="ai-status-message">Статус загрузится с сервера.</span></div><button id="open-ai-setup" class="text-action" type="button">Настройка →</button></div>
-            <button id="retry-ai" class="text-action retry-ai" type="button" hidden>Повторить последний ход →</button>
+            <button id="retry-ai" class="text-action retry-ai" type="button" hidden>Продолжить сцену →</button>
             <section class="play-panel solo-action-panel scene-composer" data-page="scene">
               <div class="play-panel-head"><div><span class="panel-kicker">ТВОЙ ХОД</span><h2 id="action-title">Что ты делаешь?</h2></div><span class="panel-subtitle">ИИ-мастер опишет мир и сыграет за NPC.</span></div>
               <div id="no-character-hint" class="gm-shortcut"><span>ПЕРЕД ПЕРВЫМ ХОДОМ</span><p>Создай лист персонажа — он будет передаваться ИИ-мастеру вместе с контекстом сцены.</p><button id="create-character-inline" class="text-action" type="button">Создать лист →</button></div>
@@ -113,6 +113,7 @@
           <div class="tracker-block"><span class="tracker-label">АКТИВНАЯ ЦЕЛЬ</span><p id="tracker-objective" class="tracker-objective"></p></div>
           <div class="tracker-block"><span class="tracker-label">ЗАЦЕПКИ</span><ul id="tracker-clues" class="tracker-list"></ul></div>
           <div class="tracker-block"><span class="tracker-label">КОНТАКТЫ</span><ul id="tracker-contacts" class="tracker-list"></ul></div>
+          <div class="tracker-block"><span class="tracker-label">ОТКРЫТЫЕ МЕСТА НА КАРТЕ</span><ul id="tracker-map-points" class="tracker-list"></ul></div>
           <div id="tracker-proposals" class="tracker-proposals" hidden></div>
           <div class="gm-memory" id="gm-memory">
             <span class="tracker-label">ПАМЯТЬ ИИ-МАСТЕРА</span>
@@ -150,7 +151,7 @@
 
   <dialog id="ai-dialog" class="dialog-card" aria-labelledby="ai-dialog-title"><div class="dialog-header"><div><span class="panel-kicker">СЕРВЕРНАЯ НАСТРОЙКА</span><h2 id="ai-dialog-title">Подключение ИИ-мастера</h2></div><button class="icon-button" type="button" data-close-dialog="ai-dialog" aria-label="Закрыть">×</button></div><p class="form-intro">ИИ-мастер использует активную связку Hermes через Hermes CLI. API-ключ остаётся в авторизации Hermes и не передаётся браузеру.</p><div class="ai-config-list"><code>Provider</code><span>openkodo</span><code>Model</code><span>deepseek-v4.1-flash-1214</span><code>Запуск</code><span>python launch_with_hermes.py</span></div><p class="panel-note">При переключении модели перезапусти игру с нужными HERMES_GM_PROVIDER и HERMES_GM_MODEL. Не публикуй сервер без HTTPS и защиты доступа.</p><div class="dialog-actions"><button class="button button-primary" type="button" data-close-dialog="ai-dialog">Понятно</button></div></dialog>
 
-  <dialog id="map-dialog" class="dialog-card map-dialog" aria-labelledby="map-dialog-title"><div class="dialog-header"><div><span class="panel-kicker">НАЙТ-СИСТИ · 2045</span><h2 id="map-dialog-title">Интерактивная карта</h2></div><button class="icon-button" type="button" data-close-dialog="map-dialog" aria-label="Закрыть">×</button></div><iframe id="map-frame" class="map-frame" title="Интерактивная карта Найт-Сити 2045" loading="lazy" src="about:blank"></iframe></dialog>
+  <dialog id="map-dialog" class="dialog-card map-dialog" aria-labelledby="map-dialog-title"><div class="dialog-header"><div><span class="panel-kicker">НАЙТ-СИСТИ · 2045</span><h2 id="map-dialog-title">Интерактивная карта</h2><p class="panel-note map-dialog-summary">Показываются места, открытые в текущей кампании.</p></div><button class="icon-button" type="button" data-close-dialog="map-dialog" aria-label="Закрыть">×</button></div><iframe id="map-frame" class="map-frame" title="Интерактивная карта Найт-Сити 2045" loading="lazy" src="about:blank"></iframe></dialog>
 
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

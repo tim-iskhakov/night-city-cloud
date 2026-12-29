@@ -70,14 +70,20 @@ class Handler(BaseHTTPRequestHandler):
 
     def _json(self, status: int, value: dict) -> None:
         body = json.dumps(value, ensure_ascii=False).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        for header_name, header_value in SECURITY_HEADERS:
-            self.send_header(header_name, header_value)
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            for header_name, header_value in SECURITY_HEADERS:
+                self.send_header(header_name, header_value)
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError, TimeoutError) as error:
+            # Mobile browsers may abandon a long GM request before Hermes responds.
+            # The action/reply is already persisted; do not turn that normal disconnect
+            # into a misleading server-side 500.
+            LOGGER.info("Клиент отключился до JSON-ответа %s: %s", getattr(self, "path", "-"), type(error).__name__)
 
     def _read_json(self, max_bytes: int = 750_000) -> dict:
         raw_length = self.headers.get("Content-Length", "0")

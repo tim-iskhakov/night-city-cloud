@@ -64,6 +64,17 @@ class RollDirectiveParsingTests(unittest.TestCase):
             "addContacts": [{"name": "Мария", "detail": "Валентино"}],
         })
 
+    def test_valid_place_ids_survive_invalid_and_duplicate_items(self):
+        text = (
+            '[[STATE_UPDATE]]{"addPlaces":["jacket-stans-warehouse","bad id",'
+            '"jacket-stans-warehouse","jacket-toms-diner"],"addClues":["След"]}[[/STATE_UPDATE]]'
+        )
+        _, proposal = server.parse_campaign_update(text)
+        self.assertEqual(proposal, {
+            "addClues": ["След"],
+            "addPlaces": ["jacket-stans-warehouse", "jacket-toms-diner"],
+        })
+
     def test_ending_with_invalid_phase_is_dropped_but_other_fields_survive(self):
         text = '[[STATE_UPDATE]]{"phase":"финал","ending":"Итог","objective":"Уехать из города"}[[/STATE_UPDATE]]'
         _, proposal = server.parse_campaign_update(text)
@@ -110,11 +121,11 @@ class GameStateTests(unittest.TestCase):
 
     def test_new_campaign_starts_with_the_template_tracker(self):
         expected = server.CAMPAIGN_CATALOG["jacket"]["start"]
-        self.assertEqual(self.session["tracker"], {
-            "objective": expected["objective"],
-            "clues": expected["clues"],
-            "contacts": expected["contacts"],
-        })
+        self.assertEqual(self.session["tracker"]["objective"], expected["objective"])
+        self.assertEqual(self.session["tracker"]["clues"], expected["clues"])
+        self.assertEqual(self.session["tracker"]["contacts"], expected["contacts"])
+        self.assertEqual(len(self.session["tracker"]["mapPoints"]), 1)
+        self.assertEqual(self.session["tracker"]["mapPoints"][0]["id"], "jacket-stans-warehouse")
 
     def test_player_can_manually_update_objective_clue_and_contact(self):
         state = self.store.update_tracker({
@@ -139,6 +150,7 @@ class GameStateTests(unittest.TestCase):
             "objective": "Найти памятную куртку",
             "clues": [],
             "contacts": [],
+            "mapPoints": [],
         })
 
     def test_single_session_has_no_login_or_other_players(self):
@@ -495,7 +507,7 @@ class GameStateTests(unittest.TestCase):
         self.assertEqual(state["tracker"]["clues"], expected["clues"])
 
     def test_accepting_campaign_proposal_applies_tracker_changes(self):
-        marker = '[[STATE_UPDATE]]{"objective":"Найти куртку на рынке","addClues":["За рынком старый вход"],"addContacts":[{"name":"Вера","detail":"Продавец у восточного навеса"}]}[[/STATE_UPDATE]]'
+        marker = '[[STATE_UPDATE]]{"objective":"Найти куртку на рынке","addClues":["За рынком старый вход"],"addContacts":[{"name":"Вера","detail":"Продавец у восточного навеса"}],"addPlaces":["jacket-toms-diner"]}[[/STATE_UPDATE]]'
         self.store.add_gm_reply(f"Ты получаешь наводку.\n{marker}")
         proposal_id = self.store.get_state()["events"][-1]["id"]
         state = self.store.resolve_campaign_update(proposal_id, accept=True)
@@ -503,6 +515,7 @@ class GameStateTests(unittest.TestCase):
         self.assertEqual(state["tracker"]["objective"], "Найти куртку на рынке")
         self.assertEqual(state["tracker"]["clues"], [*expected["clues"], "За рынком старый вход"])
         self.assertEqual(state["tracker"]["contacts"], [*expected["contacts"], {"name": "Вера", "detail": "Продавец у восточного навеса"}])
+        self.assertEqual([point["id"] for point in state["tracker"]["mapPoints"]], ["jacket-stans-warehouse", "jacket-toms-diner"])
         proposal_event = next(event for event in state["events"] if event["id"] == proposal_id)
         self.assertEqual(proposal_event["stateProposalStatus"], "accepted")
 

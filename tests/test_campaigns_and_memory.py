@@ -1,4 +1,5 @@
 import json
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -425,6 +426,31 @@ class SlowGmRaceTests(ApiTestCase):
         self.assertEqual(kinds.count("action"), 1)
         self.assertEqual(kinds.count("gm"), 1)
         self.assertEqual(kinds[-2:], ["action", "gm"])
+
+    def test_client_disconnect_during_slow_gm_does_not_drop_persisted_reply(self):
+        payload = json.dumps({"text": "Осматриваю склад", "requestId": "disconnect-turn-1"}).encode()
+        request = (
+            f"POST /api/session/turn HTTP/1.1\r\n"
+            f"Host: 127.0.0.1:{self.server.server_port}\r\n"
+            "Content-Type: application/json\r\n"
+            f"Content-Length: {len(payload)}\r\n"
+            "Connection: close\r\n\r\n"
+        ).encode() + payload
+        client = socket.create_connection(("127.0.0.1", self.server.server_port), timeout=2)
+        client.sendall(request)
+        self.assertTrue(self.gm.started.wait(3), "медленный ИИ-мастер не начал отвечать")
+        client.close()
+
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            events = self.store.get_state()["events"]
+            if any(event["kind"] == "gm" for event in events):
+                break
+            time.sleep(0.05)
+        state = self.store.get_state()
+        kinds = [event["kind"] for event in state["events"]]
+        self.assertEqual(kinds[-2:], ["action", "gm"])
+        self.assertEqual(self.gm.calls, 1)
 
 
 class IdempotencyAndProposalApiTests(ApiTestCase):
