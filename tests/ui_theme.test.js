@@ -47,3 +47,10 @@ test('Kuznitsa fork ships only Cyberpunk RED stylesheets', () => {
   assert.ok(!fs.existsSync(path.join(root, 'kuznitsa', 'dnd-14.css')));
   assert.ok(!fs.existsSync(path.join(root, 'kuznitsa', 'pf2.css')));
 });
+
+test('mobile navigation hides tab numbers and metadata type stays readable', () => {
+  assert.match(ui, /\.nav-item \.nav-icon \{ display: none;/);
+  assert.ok(!/font-size:\s*(9|10)px/.test(ui), 'metadata font sizes are at least 11px');
+  assert.match(ui, /dialog\.map-dialog \{[^}]*width: min\(1280px/s);
+  assert.match(ui, /dialog\.kuznitsa-dialog \{[^}]*width: min\(1280px/s);
+});

@@ -150,7 +150,7 @@ test("campaign backup UI exports and restores a full campaign with replacement w
   assert.match(html, /id="campaign-backup-export"/);
   assert.match(html, /id="campaign-backup-import"/);
   assert.match(html, /id="campaign-backup-file"[^>]*type="file"/);
-  assert.match(html, /Восстановление заменит текущую кампанию целиком/);
+  assert.match(html, /Восстановление заменит кампанию с тем же ID целиком/);
   assert.match(source, /function exportCampaignPayload\(session\)/);
   assert.match(source, /function parseCampaignBackup\(text\)/);
   assert.match(source, /\/api\/session\/backup\/restore/);
@@ -334,4 +334,59 @@ test("client ids use a non-secure-context UUID fallback", () => {
   assert.ok(!kuznitsaApp.includes("crypto.randomUUID()"), "kuznitsa app.js uses the newUuid fallback");
   const uuid = fs.readFileSync(path.join(__dirname, "..", "web", "kuznitsa", "kz-uuid.js"), "utf8");
   assert.match(uuid, /getRandomValues/);
+});
+
+test("start layout puts the CTA in the form column and dialogs keep their own widths", () => {
+  assert.match(css, /grid-template-areas:\s*"copy picker" "form picker" "form saved"/);
+  assert.match(html, /<section class="launch-copy">[\s\S]*<section class="campaign-picker"[\s\S]*<section id="saved-campaigns-section"[\s\S]*<section class="launch-forms solo-start-form-wrap">/);
+  assert.match(css, /dialog\.map-dialog\s*\{[^}]*width:\s*min\(1280px/s);
+  assert.match(css, /dialog\.kuznitsa-dialog\s*\{[^}]*width:\s*min\(1280px/s);
+  assert.match(css, /#solo-game \.provider-card\s*\{\s*display:\s*none;\s*\}/);
+  assert.match(html, /ЛОКАЛЬНЫЙ СЕРВЕР/);
+  assert.match(html, /Начать кампанию <span aria-hidden="true">→<\/span>/);
+});
+
+test("composer is locked without a character and the reply-hint wording is unified", () => {
+  assert.match(source, /const hasHero = Boolean\(app\.session\.character\)/);
+  assert.match(source, /\$\("action-text"\)\.disabled = !hasHero \|\| completed/);
+  assert.match(source, /\$\("send-turn"\)\.disabled = !hasHero \|\| completed/);
+  assert.match(source, /Сначала создай лист персонажа — без него ход не отправить\./);
+  assert.match(html, /aria-labelledby="action-title"/);
+  assert.match(html, /id="action-title"/);
+  assert.match(source, /Ответ появится здесь и сохранится в журнале\./);
+  assert.match(html, /id="retry-ai"[^>]*>[^<]*Повторить последний ход/);
+  assert.match(html, /id="no-character-hint"/);
+});
+
+test("Kuznitsa dialog closes without saving and Esc no longer triggers save", () => {
+  assert.match(html, /data-close-dialog="kuznitsa-dialog"[^>]*aria-label="Закрыть конструктор"/);
+  const cancelBlock = source.match(/\$\("kuznitsa-dialog"\)\.addEventListener\("cancel",[\s\S]*?\n  \}\);/)?.[0] || "";
+  assert.ok(cancelBlock.length > 0, "cancel handler exists");
+  assert.ok(!cancelBlock.includes("saveNativeRedAndReturn"), "Esc must not save");
+});
+
+test("all dialogs are labelled and the sheet uses the ARIA tabs pattern", () => {
+  const dialogTags = [...html.matchAll(/<dialog\b[^>]*>/g)].map((m) => m[0]);
+  assert.ok(dialogTags.length >= 10, "all dialogs found");
+  for (const tag of dialogTags) {
+    assert.match(tag, /aria-labelledby="[^"]+"/, `dialog needs aria-labelledby: ${tag.slice(0, 60)}`);
+  }
+  assert.match(source, /role="tablist"/);
+  assert.match(source, /role="tab"/);
+  assert.match(source, /aria-selected/);
+  assert.match(source, /role="tabpanel"/);
+  assert.match(source, /function handleCharacterSheetTabKeys/);
+});
+
+test("skills filter updates the visible counter and difficulty tag uses a neutral style", () => {
+  assert.match(source, /\$\{visible\} из \$\{app\.skillCatalog\.length\}/);
+  assert.match(source, /campaign-tag campaign-tag-difficulty/);
+  assert.match(css, /\.campaign-tag-difficulty\s*\{/);
+});
+
+test("RULE: no 9px/10px type and no inline close-less dialogs (mobile legibility baseline)", () => {
+  assert.ok(!/font-size:\s*9px/.test(css), "no 9px font sizes remain");
+  assert.ok(!/font-size:\s*10px/.test(css), "no 10px font sizes remain");
+  assert.match(css, /\.nav-item \.nav-icon \{ display: none;/);
+  assert.match(css, /\.saved-campaign-actions \.button \{ min-height: 44px;/);
 });

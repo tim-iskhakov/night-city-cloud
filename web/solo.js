@@ -320,7 +320,7 @@ function renderSceneFeed(events = []) {
   const feed = $("scene-feed");
   const visible = events.filter((event) => ["action", "gm", "roll", "combat"].includes(event.kind)).slice(-12);
   if (!visible.length) {
-    feed.innerHTML = '<div class="scene-empty">Здесь будут ответы мастера, действия и важные изменения сцены.</div>';
+    feed.innerHTML = '<div class="scene-empty">Здесь появятся твои действия, ответы ИИ-мастера и важные изменения сцены.</div>';
     return;
   }
   feed.innerHTML = visible.map((event) => {
@@ -563,26 +563,27 @@ function ensureCharacterFullSheet() {
   sheet.className = "character-full-sheet";
   sheet.hidden = true;
   sheet.innerHTML = `<div class="sheet-section-head"><div><span class="panel-kicker">ПОЛНЫЙ ЛИСТ</span><h3>Карточка персонажа</h3></div><div class="sheet-head-actions"><button class="button button-quiet sheet-transfer-button" type="button" data-export-character>Экспорт JSON</button><button class="button button-quiet sheet-transfer-button" type="button" data-import-character>Импорт JSON</button><input id="character-import-file" type="file" accept="application/json,.json" hidden><button class="button button-primary sheet-edit-button" type="button" data-open-character-editor>Редактировать</button></div></div>
-    <nav class="sheet-tabs" aria-label="Разделы листа персонажа">
-      <button type="button" data-sheet-tab-button="overview" aria-pressed="true">Обзор</button>
-      <button type="button" data-sheet-tab-button="skills" aria-pressed="false">Навыки</button>
-      <button type="button" data-sheet-tab-button="gear" aria-pressed="false">Снаряжение</button>
-      <button type="button" data-sheet-tab-button="story" aria-pressed="false">История</button>
-    </nav>
-    <section class="sheet-page" data-sheet-page="overview" aria-label="Обзор персонажа">
+    <div class="sheet-tabs" role="tablist" aria-label="Разделы листа персонажа">
+      <button type="button" role="tab" id="sheet-tab-overview" data-sheet-tab-button="overview" aria-selected="true" aria-controls="sheet-page-overview" tabindex="0">Обзор</button>
+      <button type="button" role="tab" id="sheet-tab-skills" data-sheet-tab-button="skills" aria-selected="false" aria-controls="sheet-page-skills" tabindex="-1">Навыки</button>
+      <button type="button" role="tab" id="sheet-tab-gear" data-sheet-tab-button="gear" aria-selected="false" aria-controls="sheet-page-gear" tabindex="-1">Снаряжение</button>
+      <button type="button" role="tab" id="sheet-tab-story" data-sheet-tab-button="story" aria-selected="false" aria-controls="sheet-page-story" tabindex="-1">История</button>
+    </div>
+    <section class="sheet-page" id="sheet-page-overview" role="tabpanel" aria-labelledby="sheet-tab-overview" tabindex="0" data-sheet-page="overview">
       <div id="character-sheet-overview" class="character-sheet-overview"></div>
       <div id="character-sheet-condition" class="sheet-condition"></div>
       <div class="sheet-two-columns"><section class="character-sheet-block"><h3>Критические травмы</h3><div id="character-sheet-injuries"></div></section><section class="character-sheet-block"><h3>Зависимости</h3><div id="character-sheet-addictions"></div></section></div>
     </section>
-    <section class="sheet-page" data-sheet-page="skills" aria-label="Навыки персонажа" hidden>
+    <section class="sheet-page" id="sheet-page-skills" role="tabpanel" aria-labelledby="sheet-tab-skills" tabindex="0" data-sheet-page="skills" hidden>
       <div class="sheet-page-heading"><div><span class="panel-kicker">ПРОВЕРКИ</span><h3>Навыки <span id="sheet-skill-count" class="sheet-count"></span></h3></div><span>Нажми навык, чтобы перейти к броску</span></div>
       <label class="sheet-skill-search-label" for="sheet-skill-filter">Поиск навыка</label><input id="sheet-skill-filter" type="search" placeholder="Например, Скрытность"><div id="character-skills-sheet" class="character-skills-sheet"></div>
     </section>
-    <section class="sheet-page" data-sheet-page="gear" aria-label="Оружие, снаряжение и киберимпланты" hidden><div id="character-sheet-equipment"></div></section>
-    <section class="sheet-page" data-sheet-page="story" aria-label="Биография и жизненный путь" hidden><div id="character-sheet-story"></div></section>`;
+    <section class="sheet-page" id="sheet-page-gear" role="tabpanel" aria-labelledby="sheet-tab-gear" tabindex="0" data-sheet-page="gear" hidden><div id="character-sheet-equipment"></div></section>
+    <section class="sheet-page" id="sheet-page-story" role="tabpanel" aria-labelledby="sheet-tab-story" tabindex="0" data-sheet-page="story" hidden><div id="character-sheet-story"></div></section>`;
   mountCharacterSheetLayout(sheet);
   $("sheet-skill-filter").addEventListener("input", filterCharacterSheetSkills);
   $("character-import-file").addEventListener("change", (event) => importCharacterBackup(event.target.files?.[0]));
+  sheet.addEventListener("keydown", handleCharacterSheetTabKeys);
   sheet.addEventListener("click", (event) => {
     const tab = event.target.closest("[data-sheet-tab-button]");
     if (tab) {
@@ -618,22 +619,45 @@ function ensureCharacterFullSheet() {
   });
   return sheet;
 }
-function selectCharacterSheetTab(sheet, tab) {
-  const allowed = new Set(["overview", "skills", "gear", "story"]);
-  if (!allowed.has(tab)) return;
+function selectCharacterSheetTab(sheet, tab, { focus = false } = {}) {
+  const tabs = ["overview", "skills", "gear", "story"];
+  if (!tabs.includes(tab)) return;
   sheet.dataset.activeSheetTab = tab;
   sheet.querySelectorAll("[data-sheet-tab-button]").forEach((button) => {
-    button.setAttribute("aria-pressed", String(button.dataset.sheetTabButton === tab));
+    const selected = button.dataset.sheetTabButton === tab;
+    button.setAttribute("aria-selected", String(selected));
+    button.setAttribute("tabindex", selected ? "0" : "-1");
+    if (selected && focus) button.focus();
   });
   sheet.querySelectorAll("[data-sheet-page]").forEach((page) => {
     page.hidden = page.dataset.sheetPage !== tab;
   });
 }
+function handleCharacterSheetTabKeys(event) {
+  const tab = event.target.closest("[data-sheet-tab-button]");
+  if (!tab) return;
+  const order = ["overview", "skills", "gear", "story"];
+  const index = order.indexOf(tab.dataset.sheetTabButton);
+  if (index < 0) return;
+  let next = null;
+  if (event.key === "ArrowRight") next = order[(index + 1) % order.length];
+  else if (event.key === "ArrowLeft") next = order[(index - 1 + order.length) % order.length];
+  else if (event.key === "Home") next = order[0];
+  else if (event.key === "End") next = order[order.length - 1];
+  if (!next) return;
+  event.preventDefault();
+  selectCharacterSheetTab(event.currentTarget, next, { focus: true });
+}
 function filterCharacterSheetSkills() {
   const query = $("sheet-skill-filter")?.value.trim().toLocaleLowerCase("ru-RU") || "";
+  let visible = 0;
   document.querySelectorAll(".sheet-skill-row").forEach((row) => {
-    row.hidden = !row.dataset.skillSearch.includes(query);
+    const show = row.dataset.skillSearch.includes(query);
+    row.hidden = !show;
+    if (show) visible += 1;
   });
+  const counter = $("sheet-skill-count");
+  if (counter) counter.textContent = query ? `${visible} из ${app.skillCatalog.length}` : `${app.skillCatalog.length} навыков`;
 }
 function renderCharacterFullSheet(character) {
   const sheet = ensureCharacterFullSheet();
@@ -944,16 +968,19 @@ function renderSession() {
   const answered = new Set(events.filter((event) => event.kind === "gm").map((event) => event.replyTo).filter(Boolean));
   const pendingAction = [...events].reverse().find((event) => event.kind === "action" && !answered.has(event.id));
   const laterReply = Boolean(pendingAction);
+  const hasHero = Boolean(app.session.character);
   $("retry-ai").hidden = !pendingAction || !app.ai?.configured || completed;
-  $("action-text").disabled = completed || laterReply || Boolean(pendingRollRequest(app.session));
-  $("send-turn").disabled = completed || laterReply || Boolean(pendingRollRequest(app.session)) || app.busy;
-  $("action-hint").textContent = completed
-    ? "Кампания завершена. Итог сохранён в журнале; начни новую кампанию для новой истории."
-    : pendingAction
-      ? "Предыдущий ход ещё не получил ответ. Повтори его через панель ИИ-мастера."
-      : pendingRollRequest(app.session)
-        ? "ИИ-мастер ждёт результат проверки — передай бросок в разделе «Бросок d10»."
-        : (app.ai?.configured ? "Ответ ИИ-мастера появится в журнале." : "Действие сохранится; ответ появится после настройки модели.");
+  $("action-text").disabled = !hasHero || completed || laterReply || Boolean(pendingRollRequest(app.session)) || app.busy;
+  $("send-turn").disabled = !hasHero || completed || laterReply || Boolean(pendingRollRequest(app.session)) || app.busy;
+  $("action-hint").textContent = !hasHero
+    ? "Сначала создай лист персонажа — без него ход не отправить."
+    : completed
+      ? "Кампания завершена. Итог сохранён в журнале; начни новую кампанию для новой истории."
+      : pendingAction
+        ? "Предыдущий ход ещё не получил ответ. Повтори его кнопкой «Повторить последний ход»."
+        : pendingRollRequest(app.session)
+          ? "ИИ-мастер ждёт результат проверки — передай бросок в разделе «Бросок d10»."
+          : (app.ai?.configured ? "Ответ появится здесь и сохранится в журнале." : "Действие сохранится; ответ появится после настройки модели.");
   $("sync-status").innerHTML = '<span class="pulse"></span> ЛОКАЛЬНО СОХРАНЕНО';
 }
 async function loadState() {
@@ -992,7 +1019,7 @@ function renderCampaignPicker() {
   }
   grid.innerHTML = catalog.map((item) => {
     const active = item.id === app.selectedCampaignId;
-    return `<button type="button" class="campaign-card" data-campaign-select="${escapeHtml(item.id)}" aria-pressed="${active}" style="--campaign-accent:${escapeHtml(item.accent)}"><span class="campaign-card-sub">${escapeHtml(item.subtitle)}</span><span class="campaign-card-title">${escapeHtml(item.title)}</span><span class="campaign-card-tagline">${escapeHtml(item.tagline)}</span><span class="campaign-meta-row"><span class="campaign-tag accent">${escapeHtml(item.difficulty)}</span><span class="campaign-tag">${escapeHtml(item.lengthLabel)}</span>${(item.tags || []).map((tag) => `<span class="campaign-tag">${escapeHtml(tag)}</span>`).join("")}</span></button>`;
+    return `<button type="button" class="campaign-card" data-campaign-select="${escapeHtml(item.id)}" aria-pressed="${active}" style="--campaign-accent:${escapeHtml(item.accent)}"><span class="campaign-card-sub">${escapeHtml(item.subtitle)}</span><span class="campaign-card-title">${escapeHtml(item.title)}</span><span class="campaign-card-tagline">${escapeHtml(item.tagline)}</span><span class="campaign-meta-row"><span class="campaign-tag campaign-tag-difficulty">${escapeHtml(item.difficulty)}</span><span class="campaign-tag">${escapeHtml(item.lengthLabel)}</span>${(item.tags || []).map((tag) => `<span class="campaign-tag">${escapeHtml(tag)}</span>`).join("")}</span></button>`;
   }).join("");
   const campaign = selectedCampaign();
   const summary = $("campaign-selected");
@@ -1137,7 +1164,7 @@ async function submitTurn(event) {
     showToast(error.message, true);
   } finally {
     app.busy = false;
-    $("send-turn").innerHTML = 'Передать ход <span aria-hidden="true">↗</span>';
+    $("send-turn").innerHTML = 'Передать ход <span aria-hidden="true">→</span>';
     renderSession();
   }
 }
@@ -1770,9 +1797,9 @@ function init() {
   $("edit-character").addEventListener("click", openCharacterDialog);
   $("create-character-inline").addEventListener("click", openCharacterDialog);
   $("kuznitsa-save-return").addEventListener("click", saveNativeRedAndReturn);
-  $("kuznitsa-dialog").addEventListener("cancel", (event) => {
-    event.preventDefault();
-    saveNativeRedAndReturn();
+  // Esc/back просто закрывает конструктор: черновик уже сохранён в localStorage (forge24.v1.<id>).
+  $("kuznitsa-dialog").addEventListener("cancel", () => {
+    window.clearTimeout(app.nativeSaveTimer);
   });
   window.addEventListener("storage", handleNativeRedStorage);
   $("new-campaign").addEventListener("click", newCampaign);
