@@ -325,3 +325,13 @@ test("native RED sheet updates campaign fields and preserves legacy structured s
   assert.equal(updated.biography, "Биография");
   assert.equal(updated.redNative, native);
 });
+
+test("client ids use a non-secure-context UUID fallback", () => {
+  assert.match(source, /function generateUuid\(\)/);
+  assert.match(source, /\(storedId \|\| generateUuid\(\)\)/);
+  const kuznitsaApp = fs.readFileSync(path.join(__dirname, "..", "web", "kuznitsa", "app.js"), "utf8");
+  assert.match(kuznitsaApp, /import \{ newUuid \} from '\.\/kz-uuid\.js'/);
+  assert.ok(!kuznitsaApp.includes("crypto.randomUUID()"), "kuznitsa app.js uses the newUuid fallback");
+  const uuid = fs.readFileSync(path.join(__dirname, "..", "web", "kuznitsa", "kz-uuid.js"), "utf8");
+  assert.match(uuid, /getRandomValues/);
+});

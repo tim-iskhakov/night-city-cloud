@@ -48,7 +48,7 @@ class HermesCLIGMTests(unittest.TestCase):
         self.assertIn("gpt-6-luna", command)
         self.assertNotIn("--api-key", command)
         self.assertEqual(run.call_args.kwargs["stdout"], subprocess.PIPE)
-        self.assertEqual(run.call_args.kwargs["stderr"], subprocess.DEVNULL)
+        self.assertEqual(run.call_args.kwargs["stderr"], subprocess.PIPE)  # stderr пишется в лог сервера
         prompt = command[command.index("-q") + 1]
         self.assertIn("Осматриваю ворота", prompt)
         self.assertIn('"name":"Охранник"', prompt)
@@ -100,3 +100,38 @@ class HermesCLIGMTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HermesCLIGMTimeoutAndEnvTests(unittest.TestCase):
+    def test_timeout_kills_process_and_reports_seconds(self):
+        class HangingProcess:
+            def __init__(self):
+                self.stdout = io.BytesIO(b"")
+                self.stderr = io.BytesIO(b"slow start")
+                self.returncode = None
+                self.killed = False
+
+            def wait(self, timeout=None):
+                if self.returncode is None:
+                    raise subprocess.TimeoutExpired(cmd="hermes", timeout=timeout)
+                return self.returncode
+
+            def kill(self):
+                self.killed = True
+                self.returncode = -9
+
+        process = HangingProcess()
+        with patch("server.subprocess.Popen", return_value=process) as run:
+            gm = HermesCLIGM(provider="openkodo", model="deepseek-v4.1-flash-1214", timeout=1)
+            with self.assertRaisesRegex(AIRequestError, "не ответил за 1 секунд"):
+                gm.respond({"campaignName": "Проверка", "scene": {}, "character": None, "events": []})
+        self.assertTrue(process.killed)
+        self.assertEqual(run.call_args.kwargs["stderr"], subprocess.PIPE)
+
+    def test_invalid_ai_timeout_env_falls_back_to_default(self):
+        with patch.dict(os.environ, {"AI_TIMEOUT": "abc"}, clear=False):
+            gm = HermesCLIGM.from_env()
+            self.assertEqual(gm.timeout, 90)
+        with patch.dict(os.environ, {"AI_TIMEOUT": "-5"}, clear=False):
+            gm = HermesCLIGM.from_env()
+            self.assertEqual(gm.timeout, 90)

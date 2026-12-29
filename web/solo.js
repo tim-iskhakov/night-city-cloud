@@ -464,7 +464,7 @@ async function restoreCampaignBackup(file) {
   if (!file) return;
   try {
     const backup = parseCampaignBackup(await file.text());
-    if (!window.confirm("Восстановление заменит текущую кампанию целиком: персонажа, сцены, журнал, бой, трекер и библиотеку NPC. Продолжить?")) return;
+    if (!window.confirm("Восстановление заменит кампанию с тем же ID целиком: персонажа, сцены, журнал, бой, трекер и библиотеку NPC (если ID совпадает — это замена, а не копия). Продолжить?")) return;
     const result = await api("/api/session/backup/restore", { method: "POST", body: JSON.stringify(backup) });
     app.session = result.session;
     renderSession();
@@ -700,7 +700,7 @@ function renderCharacter(character) {
     : character.skills ? "Ранги не распределены — открой редактор листа." : "Ранги старого листа не сохранены — проверь перед броском.";
   const hp = Math.max(0, Math.min(100, Math.round((character.hp / Math.max(character.maxHp, 1)) * 100)));
   const humanity = Math.max(0, Math.min(100, Math.round(character.humanity)));
-  summary.innerHTML = `<div class="solo-character-name">${escapeHtml(character.name)}</div><div class="solo-character-role">${escapeHtml(character.role)} <span>·</span> ${escapeHtml(app.session.playerName)}</div><div class="character-meters"><div><span>ПЗ ${character.hp}/${character.maxHp}</span><div class="bar-track"><i style="width:${hp}%"></i></div></div><div><span>ЧЕЛ ${character.humanity}</span><div class="bar-track"><i style="width:${humanity}%;background:#66c4c6"></i></div></div></div><div class="character-stats">${stats}</div><div class="character-foot">УДАЧА <b>${character.luck}</b></div><div class="character-skill-summary"><span>НАВЫКИ · ${trainedSkills.length}/${app.skillCatalog.length}</span><p>${skillText}</p></div>`;
+  summary.innerHTML = `<div class="solo-character-name">${escapeHtml(character.name)}</div><div class="solo-character-role">${escapeHtml(character.role)} <span>·</span> ${escapeHtml(app.session.playerName)}</div><div class="character-meters"><div><span>ПЗ ${escapeHtml(character.hp)}/${escapeHtml(character.maxHp)}</span><div class="bar-track"><i style="width:${escapeHtml(hp)}%"></i></div></div><div><span>ЧЕЛ ${escapeHtml(character.humanity)}</span><div class="bar-track"><i style="width:${escapeHtml(humanity)}%;background:#66c4c6"></i></div></div></div><div class="character-stats">${stats}</div><div class="character-foot">УДАЧА <b>${escapeHtml(character.luck)}</b></div><div class="character-skill-summary"><span>НАВЫКИ · ${escapeHtml(trainedSkills.length)}/${escapeHtml(app.skillCatalog.length)}</span><p>${escapeHtml(skillText)}</p></div>`;
   renderCharacterFullSheet(character);
   const wound = woundStateInfo(Number(character.hp), Number(character.maxHp));
   const woundBadge = $("combat-wound-state");
@@ -1089,6 +1089,16 @@ async function startSession(event) {
     showToast(error.message, true);
   } finally { button.disabled = false; }
 }
+function generateUuid() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
+  else for (let index = 0; index < 16; index += 1) bytes[index] = Math.floor(Math.random() * 256);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 function makeTurnRequestId() {
   return globalThis.crypto?.randomUUID?.() || `turn-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 }
@@ -1321,7 +1331,7 @@ async function openCharacterDialog() {
   const dialog = $("kuznitsa-dialog");
   try {
     const storedId = localStorage.getItem("nightcity.nativeCharacterId");
-    const characterId = character && app.nativeCharacterId ? app.nativeCharacterId : (storedId || crypto.randomUUID());
+    const characterId = character && app.nativeCharacterId ? app.nativeCharacterId : (storedId || generateUuid());
     app.nativeCharacterId = characterId;
     localStorage.setItem("nightcity.nativeCharacterId", characterId);
     const nativeKey = `forge24.v1.${characterId}`;

@@ -1,3 +1,4 @@
+import { newUuid } from './kz-uuid.js'
 import { kzDocument as document } from './kz-dom.js'
 import {create14,is14,calculate14,change14,inventory14,rest14} from './stubs/dnd-14.js'
 import {craftItem} from './stubs/rules.js'
@@ -589,7 +590,7 @@ function start(){
 }
 function use(id,hero,step=0){
   if(isPF(hero||heroes.get(id))&&!shelves.has(pfGuide))return loadPathfinder(()=>use(id,hero,step))
-  current=id||crypto.randomUUID()
+  current=id||newUuid()
   h=hero||heroes.get(current)||createHero()
   setSystem(systemOf(h))
   lastHeroes.set(system,current)
@@ -3365,7 +3366,7 @@ document.addEventListener('submit',e=>{
     const row=Object.fromEntries(data)
     for(const k of ['level','stat','count','sides','scale','bonus'])row[k]=Number(row[k])
     for(const k of ['ritual','concentration','inBook','addMod'])row[k]=data.has(k)
-    const id=e.target.dataset.id||'own-'+crypto.randomUUID().slice(-12)
+    const id=e.target.dataset.id||'own-'+newUuid().slice(-12)
     if(!setCustomSpell(h,id,row))return formError('Проверьте название и кости. Максимум 100 костей с усилением и 100 своих заклинаний.')
     clearSearch()
     modal.close()
@@ -3429,7 +3430,7 @@ document.addEventListener('submit',e=>{
   if(e.target.id==='campaignReward'){
     const old=h.rewards.find(r=>r.id===e.target.dataset.id)
     if(!old&&h.rewards.length>=100)return formError('У героя уже 100 наград.')
-    const id=old&&old.feat===data.get('feat')?old.id:crypto.randomUUID().slice(-12)
+    const id=old&&old.feat===data.get('feat')?old.id:newUuid().slice(-12)
     const modes=data.getAll('mode')
     const reward=campaignReward({...Object.fromEntries(data),id,value:Number(data.get('value')),
       ability:Number(data.get('ability')),increase:Number(data.get('increase')),stat:Number(data.get('stat')),

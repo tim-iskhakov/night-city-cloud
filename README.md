@@ -42,25 +42,6 @@ python3 server.py                        # без ИИ-мастера (инте�
 `POST /api/campaigns/<id>/activate` переключает, `POST /api/campaigns/<id>/delete` удаляет,
 `GET /api/campaigns` и `GET /api/campaigns/catalog` — списки.
 
-## GitHub Pages (статическая версия)
-
-На GitHub Pages работает полностью клиентская версия того же интерфейса:
-
-```bash
-python3 tools/build_pages.py            # соберёт ../pages-build (index.html, static-api.js, data/, map/, fonts/)
-```
-
-- `web/static-api.js` перехватывает `/api/*` и выполняет ту же логику, что `server.py`, в браузере:
-  кампании, персонаж, журнал, трекер, память мастера, бой и броски — в `localStorage`;
-  каталог, навыки, пресеты и справочник — из `data/*.json`.
-- ИИ-мастер в статической версии вызывается **напрямую из браузера** через OpenAI-совместимый endpoint:
-  «Настройка → ИИ-мастер» → Base URL, модель, API-ключ (хранится только в `localStorage` этого браузера).
-  Нужен провайдер с CORS (например, OpenRouter `https://openrouter.ai/api/v1`). Без ключа игра работает
-  как трекер/лист/броски/бой/карта/справочник, но без ответов мастера.
-- Ограничения статической версии: данные живут в одном браузере (перенос — через «Резервная копия»),
-  нет серверных валидаций (только клиентские), ИИ-мастер ходит в API без прокси.
-- Публикация: ветка `gh-pages` (сборка из `tools/build_pages.py`) → Settings → Pages → Branch `gh-pages` `/`.
-
 ## Как устроен ИИ-мастер
 
 ИИ-мастер — модель через Hermes CLI (по умолчанию) или OpenAI-совместимый endpoint. Ему передаётся:
@@ -126,7 +107,7 @@ python3 -m unittest discover -s tests        # сервер + контент + A
 node --test tests/*.test.js                  # фронтенд-контракты
 python3 tools/validate_campaign.py           # все кампании
 python3 tools/validate_rules_digest.py       # справочник правил
-python3 -m py_compile server.py && node --check web/solo.js
+python3 -m py_compile server.py nightcity/*.py && node --check web/solo.js
 ```
 
 ## Границы текущей версии
@@ -139,12 +120,37 @@ python3 -m py_compile server.py && node --check web/solo.js
 - Карта в iframe по умолчанию на английском (язык переключается в самой карте); плотность маркеров в центре
   города — особенность апстрима.
 - Тексты кампаний адаптированы под одного игрока и не воспроизводят книги целиком.
+- В LAN-режиме по обычному HTTP (не HTTPS/localhost) браузер не даёт Web Crypto `crypto.subtle`,
+  поэтому PDF-экспорт «Кузницы» недоступен (JSON/печать работают); остальные функции, включая генерацию
+  UUID, имеют fallback и работают.
+
+## Архитектура и эксплуатация
+
+- **Пакет `nightcity/`**: `config.py` (пути, лимиты, константы), `errors.py`, `content.py` (каталог кампаний,
+  правила, навыки, пресеты, парсеры маркеров мастера, проверки/урон), `gm.py` (промпт, контекст, адаптеры
+  Hermes CLI и OpenAI-compatible), `store.py` (`GameStore`: SQLite, кампании, события, бой, память мастера),
+  `http.py` (`Handler`, `serve`, логирование). `server.py` — тонкая точка входа и реэкспорт публичных имён.
+- **Хранилище**: SQLite `data/campaigns.sqlite3`; активная кампания — в таблице `session`, все кампании — в
+  `campaigns` (колонки `payload`, `create_request_id` с индексом, `schema_version`). У состояния кампании есть
+  `schemaVersion` (сейчас 2); нормализация и миграции — в `GameStore._normalize_state`.
+- **Журнал ограничен**: в кампании хранится последние `MAX_EVENTS = 2000` событий, более старые учитываются в
+  `archivedEvents` (бэкап любой кампании всегда восстанавливается; `restore` дополнительно принимает старые
+  бэкапы до 10 000 событий).
+- **Логи**: `data/server.log` (ротация 1 МБ × 3, путь меняется `NIGHTCITY_LOG`): access-лог запросов с
+  длительностью, ошибки ИИ-мастера и `stderr` Hermes CLI, трейсбэки необработанных ошибок. Предупреждения
+  дублируются в консоль.
+- **HTTP**: таймаут чтения запроса 30 с, проверка `Content-Length` (0 ≤ N ≤ лимит маршрута), ограничение
+  одновременных соединений (32, при переполнении 503), `nosniff`/`Referrer-Policy`/`X-Frame-Options` на всех
+  ответах, CSP для HTML-страницы; `SIGTERM`/Ctrl+C — корректная остановка.
+- **LAN**: `--host 0.0.0.0` открывает игру устройствам в той же сети **без аутентификации** (так задумано для
+  домашней сети); не публикуй порт в интернет.
 
 ## Файлы
 
 ```
-server.py                 HTTP-сервер, GameStore (SQLite), ИИ-мастер, правила, память, каталог кампаний
-launch_with_hermes.py     запуск с ИИ-мастером через Hermes CLI
+server.py                 точка входа и реэкспорт публичных имён (python3 server.py --host 127.0.0.1 --port 8765)
+nightcity/                пакет: config, content, gm, store, http, errors
+launch_with_hermes.py     запуск с ИИ-мастером через Hermes CLI (openkodo/deepseek-v4.1-flash-1214)
 web/solo.html             SPA-разметка (старт, игра, диалоги)
 web/solo.js               логика клиента
 web/night-city-ui.css     дизайн-система
@@ -156,6 +162,7 @@ data/campaigns/           кампании (SCHEMA.md + jacket.json, karaoke-nig
 data/rules_digest.json    справочник правил
 data/skill_catalog.json   каталог 66 навыков
 data/character_presets.json  пресеты Streetrat (10 ролей × 10 строк)
+data/server.log           лог сервера (создаётся при запуске)
 tools/                    валидаторы контента
 tests/                    unittest + node:test
 ```

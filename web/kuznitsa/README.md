@@ -34,6 +34,7 @@ D&D/PF2. На их месте — файлы-заглушки в каталог�
 
 **Встраивание в Night City Cloud (нативно, без iframe):**
 
+- `kz-uuid.js` — UUID v4 с fallback для небезопасных контекстов (обычный HTTP в локальной сети, где нет `crypto.randomUUID`);
 - `kz-dom.js` — фасад `document`: при `globalThis.__kzShadowRoot` поиск элементов и слушатели идут в shadow root,
   в standalone-режиме — в обычный документ. Файлы, использующие `document`, импортируют его как
   `import { kzDocument as document } from './kz-dom.js'`;

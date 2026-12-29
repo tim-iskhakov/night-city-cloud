@@ -1,3 +1,4 @@
+import { newUuid } from './kz-uuid.js'
 import {button,esc,icon} from './views.js'
 import {contactKinds,describeEvent,logKinds,noteLimit,noteTemplates,recordLimit,removeRecord} from './red-journal.js'
 
@@ -265,7 +266,7 @@ export function openJournal(h,start,{modal,show,save,render}){
     e.preventDefault()
     e.stopPropagation()
     const {key,index,row}=edit
-    const id=row?.id||crypto.randomUUID(),title=input('title').value.trim(),body=input('body').value
+    const id=row?.id||newUuid(),title=input('title').value.trim(),body=input('body').value
     let item
     if((key==='contacts'||key==='missions')&&!title)return tell('Заполните название или имя.')
     if(key==='contacts')item={id,kind:input('kind').value,name:title,details:body}
