@@ -1,5 +1,5 @@
 import {button,ib,esc,icon} from './views.js'
-import {dice} from './rules.js'
+import {dice} from './dice.js'
 import {customAnswer,lifeAnswer,lifeTextLimit} from './red-lifepath.js'
 
 // «Бегущие по Грани», стр. 19–24. Повторяющиеся грани объединяются

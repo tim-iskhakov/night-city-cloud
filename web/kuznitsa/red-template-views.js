@@ -1,3 +1,4 @@
+import { kzDocument as document } from './kz-dom.js'
 import {roles,stats,createFromTemplate} from './red.js'
 import {setEra} from './red-edgerunner.js'
 import {templateSkills,templateStats} from './red-template-skills.js'

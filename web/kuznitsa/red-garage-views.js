@@ -1,3 +1,4 @@
+import { kzDocument as document } from './kz-dom.js'
 import {icon,button,esc} from './views.js'
 import {garageSource} from './red-garage-data.js'
 import {garageModels,garageModel,privateVehicles,fleetVehicles,upgrades,fits,tuningPrice} from './red-fleet.js'

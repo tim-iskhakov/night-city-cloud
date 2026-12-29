@@ -1,3 +1,4 @@
+import { kzDocument as document } from './kz-dom.js'
 import {button,esc,ib,icon} from './views.js'
 import {tiers,remaining,missionExpense,missionPurchase,missionSuit,startMission,finishMission} from './red-missions.js'
 import {returnAcpa,acpaModels} from './red-acpa.js'

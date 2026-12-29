@@ -1,3 +1,4 @@
+import { kzDocument as document } from './kz-dom.js'
 import {button,icon,esc} from './views.js'
 import {techSkills,drugs} from './red-abilities.js'
 import {checkFormula} from './red-check.js'

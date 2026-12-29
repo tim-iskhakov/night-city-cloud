@@ -223,12 +223,13 @@ test("native RED draft remains available when no campaign character exists", () 
   assert.equal(preserve(null, ""), false);
 });
 
-test("character panel opens the Kuznitsa builder dialog, native editor stays as fallback", () => {
+test("character panel opens the Kuznitsa builder natively in a shadow root, native editor stays as fallback", () => {
   assert.match(html, /id="kuznitsa-dialog"/);
   assert.match(html, /id="kuznitsa-save-return"/);
-  assert.match(html, /id="character-dialog"/);
+  assert.match(html, /id="kuznitsa-mount"/);
+  assert.doesNotMatch(html, /kuznitsa-frame/);
   assert.match(source, /function openCharacterDialog\(\)/);
-  assert.match(source, /kuznitsa-frame/);
+  assert.match(source, /openKuznitsa\(\{ container: \$\("kuznitsa-mount"\)/);
   assert.match(source, /function openNativeCharacterDialog\(\)/);
   assert.match(source, /\$\("character-dialog"\)\.showModal\(\)/);
 });
@@ -239,12 +240,29 @@ test("Kuznitsa host exposes an explicit save-and-return action", () => {
   assert.match(source, /async function saveNativeRedAndReturn\(\)/);
 });
 
-test("missing RED nickname from the sheet returns through the builder to the identity page", () => {
-  const focusName = source.match(/function focusNativeRedName\(\) \{[\s\S]*?\n\}/)?.[0] || "";
-  assert.match(focusName, /searchParams\.set\("builder", "1"\)/);
-  assert.match(focusName, /addEventListener\("load"/);
+test("missing RED nickname from the sheet opens the builder identity step and focuses the name field", () => {
+  const focusName = source.match(/async function focusNativeRedName\(\) \{[\s\S]*?\n\}/)?.[0] || "";
+  assert.match(focusName, /openKuznitsa\(\{[^}]*builder: true/);
+  assert.match(focusName, /\[data-text="name"\]/);
   assert.match(kuznitsaSource, /const startAtBuilder = hostParams\.get\('builder'\) === '1'/);
   assert.match(kuznitsaSource, /return use\(id, selected, startAtBuilder \? 0 : 8\)/);
+});
+
+test("Kuznitsa fork is RED-only and mounts without an iframe", () => {
+  const loader = fs.readFileSync(path.join(__dirname, "..", "web", "kuznitsa-loader.js"), "utf8");
+  assert.match(loader, /attachShadow\(\{ mode: "open" \}\)/);
+  assert.match(loader, /__kzShadowRoot/);
+  assert.match(kuznitsaSource, /import \{ kzDocument as document \} from '\.\/kz-dom\.js'/);
+  const index = fs.readFileSync(path.join(__dirname, "..", "web", "kuznitsa", "index.html"), "utf8");
+  assert.doesNotMatch(index, /dnd-14\.css|pf2\.css/);
+  assert.match(index, /\.\/red\.css/);
+  const root = path.join(__dirname, "..", "web", "kuznitsa");
+  const rootModules = fs.readdirSync(root).filter((name) => name.endsWith(".js"));
+  assert.ok(!rootModules.some((name) => /^(dnd|pf2)/.test(name)), "no D&D/PF2 modules at the root");
+  assert.ok(fs.existsSync(path.join(root, "red.js")), "RED module present");
+  assert.ok(fs.existsSync(path.join(root, "stubs", "dnd-14.js")), "removed-system references live in stubs/ only");
+  assert.ok(!fs.existsSync(path.join(root, "assets", "dnd14-mark.svg")), "D&D assets removed");
+  assert.ok(!fs.existsSync(path.join(root, "dnd-14.css")), "D&D styles removed");
 });
 
 test("campaign picker, saved campaigns, map, rules and GM memory containers exist", () => {

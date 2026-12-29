@@ -1,3 +1,4 @@
+import { kzDocument as document } from './kz-dom.js'
 // Редактируемая копия полного листа Kr45n1y. Модуль и pdf-lib загружаются
 // только для экспорта и печати. Проверяем точный шаблон до разбора PDF.
 import {PDFDocument,PDFHexString,PDFString,PDFName,PDFCheckBox,PDFButton,PDFDict,PDFObjectCopier,PDFPage,

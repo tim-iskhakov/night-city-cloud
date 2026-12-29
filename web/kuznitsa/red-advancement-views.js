@@ -1,3 +1,4 @@
+import { kzDocument as document } from './kz-dom.js'
 import {button,esc,icon} from './views.js'
 import {roles,skills} from './red.js'
 import {skillLabel} from './red-skills.js'

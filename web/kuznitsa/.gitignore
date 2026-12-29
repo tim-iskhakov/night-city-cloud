@@ -1,0 +1,7 @@
+.work/
+/output/pdf/Cyberpunk-RED-Rtut.pdf
+node_modules/
+*.log
+__pycache__/
+windows/build/
+.DS_Store

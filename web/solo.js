@@ -1316,10 +1316,9 @@ function nativeRedCampaignName(native) {
 function nativeRedDraftShouldBePreserved(character, storedValue) {
   return !character && Boolean(storedValue);
 }
-function openCharacterDialog() {
+async function openCharacterDialog() {
   const character = app.session?.character;
   const dialog = $("kuznitsa-dialog");
-  const frame = $("kuznitsa-frame");
   try {
     const storedId = localStorage.getItem("nightcity.nativeCharacterId");
     const characterId = character && app.nativeCharacterId ? app.nativeCharacterId : (storedId || crypto.randomUUID());
@@ -1340,8 +1339,9 @@ function openCharacterDialog() {
     localStorage.setItem("forge24.v1.active", characterId);
     localStorage.setItem("forge24.v1.last.red", characterId);
     localStorage.setItem("forge24.v1.system", "red");
-    frame.src = `./kuznitsa/index.html?nightCity=1&character=${encodeURIComponent(characterId)}&host=${Date.now()}`;
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
+    const { openKuznitsa } = await import("./kuznitsa-loader.js");
+    await openKuznitsa({ container: $("kuznitsa-mount"), characterId });
   } catch (error) {
     showToast(`Не удалось открыть конструктор: ${error.message}`, true);
   }
@@ -1366,19 +1366,14 @@ async function persistNativeRedCharacter(characterId, rawValue) {
   renderSession();
   return true;
 }
-function focusNativeRedName() {
+async function focusNativeRedName() {
   try {
-    const frame = $("kuznitsa-frame");
-    const url = new URL(frame.src);
-    url.searchParams.set("builder", "1");
-    url.searchParams.set("host", String(Date.now()));
-    frame.addEventListener("load", () => {
-      const input = frame.contentDocument?.querySelector('[data-text="name"]');
-      input?.focus();
-      input?.scrollIntoView?.({ block: "center" });
-    }, { once: true });
-    frame.src = url.toString();
-  } catch { /* The same-origin sheet is still accessible after its first render. */ }
+    const { openKuznitsa } = await import("./kuznitsa-loader.js");
+    const shadow = await openKuznitsa({ container: $("kuznitsa-mount"), characterId: app.nativeCharacterId, builder: true });
+    const input = shadow?.querySelector('[data-text="name"]');
+    input?.focus?.();
+    input?.scrollIntoView?.({ block: "center" });
+  } catch { /* The builder stays usable after its first render. */ }
 }
 async function saveNativeRedAndReturn() {
   const characterId = app.nativeCharacterId;
@@ -1392,7 +1387,7 @@ async function saveNativeRedAndReturn() {
     const { readRed } = await import("./kuznitsa/red.js");
     const native = readRed(JSON.parse(rawValue));
     if (!nativeRedCampaignName(native)) {
-      focusNativeRedName();
+      await focusNativeRedName();
       showToast("Укажи прозвище персонажа — без него лист не попадёт в кампанию.", true);
       return false;
     }
@@ -1404,7 +1399,7 @@ async function saveNativeRedAndReturn() {
       persistNativeRedCharacter(characterId, localStorage.getItem(nativeKey) || rawValue));
     const saved = await app.nativeSavePromise;
     if (!saved) {
-      focusNativeRedName();
+      await focusNativeRedName();
       showToast("Не удалось сохранить лист. Проверь прозвище и попробуй снова.", true);
       return false;
     }

@@ -1,72 +1,73 @@
-import {create14,is14,calculate14,change14,inventory14,rest14} from './dnd-14.js'
-import {craftItem} from './rules.js'
-import {takeForm,exchangeWild} from './dnd-forms.js'
-import {changeCompanion} from './dnd-companions.js'
-import {craftNames,brewDie,tickCrafted} from './dnd-crafted.js'
-import {craftedMenu} from './dnd-crafted-views.js'
-import {classes14} from './dnd-14-classes.js'
-import {guide14} from './dnd-14-book.js'
-import {changeSpell14,cast14,methods14,rollsFor14} from './dnd-14-magic.js'
-import * as classicView from './dnd-14-views.js'
-import {action14} from './dnd-14-actions.js'
-import {featAction14,rollContext14,greatWeaponFollow14} from './dnd-14-feat-actions.js'
-import {recovery14} from './dnd-14-recovery.js'
-import {rage14,relentless14} from './dnd-14-rage.js'
-import {strike14,strikeOptions14,criticalDice14,maneuver14} from './dnd-14-strike.js'
-import {initiative14,hitDie14,portentButtons14,usePortent14,talent14,bonusButtons14} from './dnd-14-talents.js'
-import {divine14} from './dnd-14-divine.js'
-import {shape14} from './dnd-14-shape-views.js'
-import {projectWard14} from './dnd-14-ward.js'
-import {empowerMenu14,resetMeta14,overchannelDice14,maximumDamage14} from './dnd-14-metamagic.js'
-import {advance14,breakInvisibility14} from './dnd-14-effects.js'
-import {heal14,harvest14,harvestOptions14} from './dnd-14-healing.js'
-import {stone14} from './dnd-14-stone-views.js'
-import {alchemyAction14} from './dnd-14-alchemy-views.js'
-import {wingsAction14,presenceAction14} from './dnd-14-draconic-views.js'
-import {support14} from './dnd-14-support.js'
-import {weaponFollow14} from './dnd-14-weapon-rolls.js'
-import {luckyTest14,luckyDefense14} from './dnd-14-luck.js'
-import {chaosRoll14} from './dnd-14-wild.js'
-import {undeadAction14} from './dnd-14-undead-views.js'
-import {servantAction14,servantInput14} from './dnd-14-servant-views.js'
-import {servantPlan14} from './dnd-14-servants.js'
-import {beastFollow14} from './dnd-14-beast.js'
-import {webAttack14} from './dnd-14-web.js'
-import {conjurationAction14} from './dnd-14-conjuration-views.js'
-import {illusionAction14} from './dnd-14-illusion-views.js'
-import {enchantmentAction14} from './dnd-14-enchantment-views.js'
-import {wordAction14} from './dnd-14-word.js'
-import {controlAction14} from './dnd-14-control-views.js'
-import {revivalAction14} from './dnd-14-revival.js'
-import {investigationAction14} from './dnd-14-investigation.js'
-import {wildAction14} from './dnd-14-wild-views.js'
-import * as dictionary from './pf2-dictionary.js'
-import {classes, backgrounds, equipment} from './catalog.js'
-import {readEncounter,nextCombatant,advanceBastion,bastionOrders,pfEnemy} from './dnd-table.js'
-import {jobFor,jobCatalog,raceCatalog,wowJobs,wowFolk,toggleWarcraft} from './dnd-career.js'
-import {readFaces,faceRoller} from './dnd-dice.js'
-import {heroSpell,spellRolls,hasSpellRolls} from './dnd-spells.js'
-import {setCustomSpell,deathSave,needsDeathSave,setCondition} from './rules.js'
-import {customBackground,campaignReward,featAvailable,castingOptions,castSpell,convertSorcery,useClassPower,soulStrike,restoreInitiativeFragment,restoreInitiativeTrinket,spend,resolveFocus,recoverSlots,changeLevel} from './rules.js'
-import {stopFocus,timedSpell,spellEffects,extraDamage,readBuff,buffKey,buffDuration,endInvisibility} from './dnd-session.js'
-import {activeSummon,summonSpells,summonPreset,spiritPreset,summonStats,changeSummonHP,saveSummon} from './dnd-summons.js'
-import {damageAfter,damageTypes,durations,tickEffects} from './dnd-effects.js'
-import {changeMagicItem,changeSpell,createHero, calculate, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, scoreChoices, changeGear, d20Test, damageRoll, coinLabels, coinTransaction, proficiencyOptions, skillLabel, setHitPoints,changeHitPoints,isDead} from './rules.js'
+import { kzDocument as document } from './kz-dom.js'
+import {create14,is14,calculate14,change14,inventory14,rest14} from './stubs/dnd-14.js'
+import {craftItem} from './stubs/rules.js'
+import {takeForm,exchangeWild} from './stubs/dnd-forms.js'
+import {changeCompanion} from './stubs/dnd-companions.js'
+import {craftNames,brewDie,tickCrafted} from './stubs/dnd-crafted.js'
+import {craftedMenu} from './stubs/dnd-crafted-views.js'
+import {classes14} from './stubs/dnd-14-classes.js'
+import {guide14} from './stubs/dnd-14-book.js'
+import {changeSpell14,cast14,methods14,rollsFor14} from './stubs/dnd-14-magic.js'
+import * as classicView from './stubs/dnd-14-views.js'
+import {action14} from './stubs/dnd-14-actions.js'
+import {featAction14,rollContext14,greatWeaponFollow14} from './stubs/dnd-14-feat-actions.js'
+import {recovery14} from './stubs/dnd-14-recovery.js'
+import {rage14,relentless14} from './stubs/dnd-14-rage.js'
+import {strike14,strikeOptions14,criticalDice14,maneuver14} from './stubs/dnd-14-strike.js'
+import {initiative14,hitDie14,portentButtons14,usePortent14,talent14,bonusButtons14} from './stubs/dnd-14-talents.js'
+import {divine14} from './stubs/dnd-14-divine.js'
+import {shape14} from './stubs/dnd-14-shape-views.js'
+import {projectWard14} from './stubs/dnd-14-ward.js'
+import {empowerMenu14,resetMeta14,overchannelDice14,maximumDamage14} from './stubs/dnd-14-metamagic.js'
+import {advance14,breakInvisibility14} from './stubs/dnd-14-effects.js'
+import {heal14,harvest14,harvestOptions14} from './stubs/dnd-14-healing.js'
+import {stone14} from './stubs/dnd-14-stone-views.js'
+import {alchemyAction14} from './stubs/dnd-14-alchemy-views.js'
+import {wingsAction14,presenceAction14} from './stubs/dnd-14-draconic-views.js'
+import {support14} from './stubs/dnd-14-support.js'
+import {weaponFollow14} from './stubs/dnd-14-weapon-rolls.js'
+import {luckyTest14,luckyDefense14} from './stubs/dnd-14-luck.js'
+import {chaosRoll14} from './stubs/dnd-14-wild.js'
+import {undeadAction14} from './stubs/dnd-14-undead-views.js'
+import {servantAction14,servantInput14} from './stubs/dnd-14-servant-views.js'
+import {servantPlan14} from './stubs/dnd-14-servants.js'
+import {beastFollow14} from './stubs/dnd-14-beast.js'
+import {webAttack14} from './stubs/dnd-14-web.js'
+import {conjurationAction14} from './stubs/dnd-14-conjuration-views.js'
+import {illusionAction14} from './stubs/dnd-14-illusion-views.js'
+import {enchantmentAction14} from './stubs/dnd-14-enchantment-views.js'
+import {wordAction14} from './stubs/dnd-14-word.js'
+import {controlAction14} from './stubs/dnd-14-control-views.js'
+import {revivalAction14} from './stubs/dnd-14-revival.js'
+import {investigationAction14} from './stubs/dnd-14-investigation.js'
+import {wildAction14} from './stubs/dnd-14-wild-views.js'
+import * as dictionary from './stubs/pf2-dictionary.js'
+import {classes, backgrounds, equipment} from './stubs/catalog.js'
+import {readEncounter,nextCombatant,advanceBastion,bastionOrders,pfEnemy} from './stubs/dnd-table.js'
+import {jobFor,jobCatalog,raceCatalog,wowJobs,wowFolk,toggleWarcraft} from './stubs/dnd-career.js'
+import {readFaces,faceRoller} from './stubs/dnd-dice.js'
+import {heroSpell,spellRolls,hasSpellRolls} from './stubs/dnd-spells.js'
+import {setCustomSpell,deathSave,needsDeathSave,setCondition} from './stubs/rules.js'
+import {customBackground,campaignReward,featAvailable,castingOptions,castSpell,convertSorcery,useClassPower,soulStrike,restoreInitiativeFragment,restoreInitiativeTrinket,spend,resolveFocus,recoverSlots,changeLevel} from './stubs/rules.js'
+import {stopFocus,timedSpell,spellEffects,extraDamage,readBuff,buffKey,buffDuration,endInvisibility} from './stubs/dnd-session.js'
+import {activeSummon,summonSpells,summonPreset,spiritPreset,summonStats,changeSummonHP,saveSummon} from './stubs/dnd-summons.js'
+import {damageAfter,damageTypes,durations,tickEffects} from './stubs/dnd-effects.js'
+import {changeMagicItem,changeSpell,createHero, calculate, rest, dice, sign, rollStat, randomName, clamp, abilities, standard, scoreChoices, changeGear, d20Test, damageRoll, coinLabels, coinTransaction, proficiencyOptions, skillLabel, setHitPoints,changeHitPoints,isDead} from './stubs/rules.js'
 import * as view from './views.js'
-import {importFile, readNative, toLss} from './lss.js'
-import {kinds,configurePartner,changePartnerHealth,partnerInfo,partnerChecks,chooseMember} from './pf2-companions.js'
-import {runeForm,applyRunes,editRuneForm} from './pf2-discipline-views.js'
-import {partnerForm,partnerInputs,filterFamiliar,refreshPartner,searchAnimals} from './pf2-companion-views.js'
-import {changePlan} from './pf2-combat.js'
-import {loreChoice} from './pf2-training.js'
-import {membershipConflict,eventConflict} from './pf2-membership.js'
-import {sheetHero,sheetRoll,adjustSheet} from './pf2-sheet.js'
-import {isPF,createPF,calculatePF,editPF,packPF,recordCampaignFeat,beginDay,endEncounter,takeBreak,heroRecovery,normalizePF,takePartnerAction,takeAction,castPF,undoAction,nextTurn,healthPF,recoverPF,applyRecovery,recoveryDC,degrees,moveArchetypes,setPFCondition} from './pf2.js'
-import {invest} from './pf2-wear.js'
-import {selectSpell,refocus} from './pf2-magic.js'
-import {rollDailyGifts} from './pf2-innate.js'
-import {spellPicker,filterSpells,rankPreview} from './pf2-magic-views.js'
-import * as pfView from './pf2-views.js'
+import {importFile, readNative} from './lss.js'
+import {kinds,configurePartner,changePartnerHealth,partnerInfo,partnerChecks,chooseMember} from './stubs/pf2-companions.js'
+import {runeForm,applyRunes,editRuneForm} from './stubs/pf2-discipline-views.js'
+import {partnerForm,partnerInputs,filterFamiliar,refreshPartner,searchAnimals} from './stubs/pf2-companion-views.js'
+import {changePlan} from './stubs/pf2-combat.js'
+import {loreChoice} from './stubs/pf2-training.js'
+import {membershipConflict,eventConflict} from './stubs/pf2-membership.js'
+import {sheetHero,sheetRoll,adjustSheet} from './stubs/pf2-sheet.js'
+import {isPF,createPF,calculatePF,editPF,packPF,recordCampaignFeat,beginDay,endEncounter,takeBreak,heroRecovery,normalizePF,takePartnerAction,takeAction,castPF,undoAction,nextTurn,healthPF,recoverPF,applyRecovery,recoveryDC,degrees,moveArchetypes,setPFCondition} from './stubs/pf2.js'
+import {invest} from './stubs/pf2-wear.js'
+import {selectSpell,refocus} from './stubs/pf2-magic.js'
+import {rollDailyGifts} from './stubs/pf2-innate.js'
+import {spellPicker,filterSpells,rankPreview} from './stubs/pf2-magic-views.js'
+import * as pfView from './stubs/pf2-views.js'
 import {isRed,bankTransfer,setRedFunds,adjustRedFunds,roles,roleLabel,createRed,calculateRed,toggleFreeStats,changeRedHealth,changeRedHumanity} from './red.js'
 import {askRedCheck,spendLuck} from './red-check.js'
 import * as redView from './red-views.js'
@@ -121,11 +122,12 @@ import {changeEdge} from './red-edgerunner-views.js'
 import {changeScript} from './red-script-views.js'
 import {changeEdgeLife} from './red-edgerunner-life.js'
 import {setChromeUpgrade} from './red-edgerunner-cyber.js'
-import {pfGuide} from './pf2-base.js'
+import {pfGuide} from './stubs/pf2-base.js'
 import {book,dndGuide,redGuide,entryFor,guideFor, ALL, SAVED, findEntries} from './book.js'
 import {prepareRedGuide} from './red-guide.js'
 
 const $=id=>document.getElementById(id)
+const ASSET=(typeof globalThis!=='undefined'&&globalThis.__kzAssetBase)||'./assets/'
 const {icon, button, ib, esc, nameOf}=view
 const android=location.origin==='https://appassets.androidplatform.net'&&window.ForgeAndroid
 const desktop=location.origin==='https://forge.example'&&!!window.chrome?.webview
@@ -149,15 +151,14 @@ function loadShelf(catalog){
   const recent=storedKeys(scope+'recent',catalog.book).slice(0,3)
   shelves.set(catalog,{catalog,scope,saved,recent})
 }
-loadShelf(dndGuide)
-loadShelf(guide14)
+// RED-only fork: the guide shelf is prepared lazily in openGuide() via prepareRedGuide().
 $('pfLoading').oncancel=e=>e.preventDefault()
 async function loadPathfinder(resume){
   const loading=$('pfLoading')
   if(loading.open)return
   loading.showModal()
   try{
-    await import('./pf2-book.js')
+    await import('./stubs/pf2-book.js')
     loadShelf(pfGuide)
   }catch{
     loading.close()
@@ -521,12 +522,12 @@ const siteTitle=document.title
 function setSystem(key){
   system=key
   const red=key==='red',classic=key==='dnd5e14'
-  const mark=red?'./assets/red-mark.svg':classic?'./assets/dnd14-mark.svg':'./assets/mark.svg'
+  const mark=red?ASSET+'red-mark.svg':classic?ASSET+'dnd14-mark.svg':ASSET+'mark.svg'
   document.documentElement.dataset.system=key
   document.title=red?'Cyberpunk RED · Кузница героев':siteTitle
-  document.querySelector('meta[name=theme-color]').content=red?'#0a0b0e':classic?'#0d191b':'#0c1019'
-  document.querySelector('link[rel=icon]').href=mark
-  document.querySelector('.brand img').src=mark
+  const themeMeta=document.querySelector('meta[name=theme-color]'); if(themeMeta)themeMeta.content=red?'#0a0b0e':classic?'#0d191b':'#0c1019'
+  const iconLink=document.querySelector('link[rel=icon]'); if(iconLink)iconLink.href=mark
+  const brandImg=document.querySelector('.brand img'); if(brandImg)brandImg.src=mark
   $('system').innerHTML=view.systemSwitch(key)
 }
 function lastInSystem(key){
@@ -561,8 +562,9 @@ function switchSystem(key,{home=false}={}){
 }
 function start(){
   const hostParams = new URLSearchParams(location.search)
-  const hostCharacter = hostParams.get('nightCity') === '1' ? hostParams.get('character') : null
-  const startAtBuilder = hostParams.get('builder') === '1'
+  const embedHost = globalThis.__kzHost || null
+  const hostCharacter = (hostParams.get('nightCity') === '1' ? hostParams.get('character') : null) || (embedHost && embedHost.character) || null
+  const startAtBuilder = hostParams.get('builder') === '1' || Boolean(embedHost && embedHost.builder)
   try{
     for(const k of Object.keys(localStorage)){
       if(!k.startsWith(prefix)||!/^[a-f0-9-]{36}$/.test(k.slice(prefix.length))) continue
@@ -864,9 +866,9 @@ function showBastion(){
   show('Бастион',view.bastionView(h))
   modal.querySelector('.modalBody').scrollTop=scroll
 }
-function download(lss=false){
-  const json=JSON.stringify(lss?toLss(h):h,null,2)
-  const name=nameOf(h).replace(/[\\/:*?"<>|]/g,'-')+(lss?' — Long Story Short.json':'.json')
+function download(){
+  const json=JSON.stringify(h,null,2)
+  const name=nameOf(h).replace(/[\\/:*?"<>|]/g,'-')+'.json'
   if(android)return android.postMessage(JSON.stringify({action:'export',name,json}))
   saveBlob(name,new Blob([json],{type:'application/json'}))
 }
@@ -2574,7 +2576,7 @@ document.addEventListener('click',e=>{
       else h.effects[v]=durations[v][1]
       target.setAttribute('aria-pressed',!!h.effects[v])
       target.querySelector('span').textContent=durations[v][0]+(h.effects[v]?' · '+h.effects[v]+' р.':'')
-      target.querySelector('use').setAttribute('href','./assets/icons.svg#'+(h.effects[v]?'check':'plus'))
+      target.querySelector('use').setAttribute('href',ASSET+'icons.svg#'+(h.effects[v]?'check':'plus'))
       return render()
     }
     case 'ward':{
@@ -2962,7 +2964,6 @@ document.addEventListener('click',e=>{
     case 'roll':return roll('Бросок костей',i,clamp($('mod').value,-99,99),clamp($('count').value,1,50))
     case 'export':return showExport()
     case 'redPdf':if(isRed(h))return redPdfExport(h,false,modal,show,deliverRedPdf);return
-    case 'lss':download(true);return modal.close()
     case 'checkHero':if(!isPF(h))show('Проверить персонажа',is14(h)?classicView.report14(d):view.ruleReport(h,d));return
     case 'allowRule':{
       if(isPF(h))return
@@ -3013,7 +3014,7 @@ document.addEventListener('click',e=>{
       return updateGuide()
     case 'bookmark':return toggleBookmark(v)
     case 'about':
-      return show('О проекте',`<p>Независимый конструктор персонажей для D&D 5e14, D&D 5e24, Pathfinder 2e Remaster и Cyberpunk RED. Персонажи и портреты хранятся локально.</p><p>Cyberpunk RED · R. Talsorian Games. ${redView.credit} Вертикальный бланк включён с разрешения на использование в Кузнице.</p><p>Доступны «Уличная крыса», «Бегущий по грани» и «Идеал», Ночной рынок и становление. На листе есть ролевые действия, магазины оружия, травмы и лечение. Для Нетраннера доступна настройка кибердеки, для Кочевника — семейный автопарк. Мастерская учитывает стоимость материалов. В «Соло удачи 2045» можно вести контракты наёмника, получать снаряжение на миссию и пилотировать силовую броню ACPA. Ситуативные эффекты и изменения изготовленных предметов записывайте вручную. Полные тексты книг и дополнений в приложение не входят.</p><p>Памятки Pathfinder подготовлены по книгам Paizo. В расширенном справочнике использованы игровые данные PF2e для Foundry VTT и терминология <a href="https://gitlab.com/gnuraco/pf2r" target="_blank" rel="noopener">PF2R</a> от Doctor и сообщества. Часть карточек содержит только параметры. Русские названия народов и универсальных родословных сверены с <a href="https://pf2.ru/ancestries" target="_blank" rel="noopener">PF2.ru</a>. В D&D добавлены памятки Кузницы, параметры и фрагменты SRD на английском. Часть карточек содержит только параметры. Русский перевод полных описаний основной подборки D&D — команда <a href="https://next.dnd.su/" target="_blank" rel="noopener">DnD.su</a>. Названия навыков соответствуют листу Long Story Short (SRD). У каждой переведённой статьи есть ссылка на источник. Дополнительные материалы и варианты 5e14 согласуйте с мастером.</p><p>${localApp?'Справочник входит в приложение. Перед удалением приложения сохраните героев в JSON.':'Когда внизу страницы появится «Доступно офлайн», можно открыть этот же адрес без интернета в том же браузере.'} Внешним ссылкам нужна сеть.</p><p>В D&D 5e14 есть материалы «Книги игрока», Занатара, Таши и Морденкайнена, а также магические предметы из «Руководства мастера» 2014 года. Настройка, заряды и бонусы предметов учитываются вручную. В бестиарии собраны существа из «Энциклопедии чудовищ» 2014 года и варианты из указателя DnD.su. В конструкторе 83 предыстории. Для гильдий Равники и колледжей Стриксхейвена расширены списки заклинаний. В разделе «Черты» доступны 105 статей из 11 книг. В справочнике 524 заклинания из 13 книг. В конструкторе 110 подклассов из пяти книг. Волшебники традиций хронургии и гравитургии могут изучать дюнамантию. Для остальных волшебников её можно включить с разрешения мастера. Бонусные черты предысторий и особые эффекты 33 черт дополнений учитываются вручную. В справочнике используются краткие памятки и ссылки на DnD.su. Особые условия черт и ситуативные эффекты проверяйте по описанию.</p><p>Includes material from the System Reference Document 5.1 (“SRD 5.1”) and the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">dndbeyond.com/srd</a>. Licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p><a href="https://github.com/Alvetore/DNDCharGen/blob/main/SOURCES.md">Все источники и лицензии</a>${pfView.notice}`)
+      return show('О проекте',`<p>Кузница героев — конструктор персонажей для Cyberpunk RED: RED-only форк <a href="https://github.com/Alvetore/DNDCharGen" target="_blank" rel="noopener noreferrer">Alvetore/DNDCharGen</a> для Night City Cloud. Персонажи и портреты хранятся локально в браузере.</p><p>Cyberpunk RED · R. Talsorian Games. ${redView.credit} Вертикальный бланк включён с разрешения на использование в Кузнице.</p><p>Доступны «Уличная крыса», «Бегущий по грани» и «Идеал», Ночной рынок и становление. На листе есть ролевые действия, магазины оружия, травмы и лечение. Для Нетраннера доступна настройка кибердеки, для Кочевника — семейный автопарк. Мастерская учитывает стоимость материалов. В «Соло удачи 2045» можно вести контракты наёмника, получать снаряжение на миссию и пилотировать силовую броню ACPA. Ситуативные эффекты и изменения изготовленных предметов записывайте вручную. Полные тексты книг и дополнений в приложение не входят.</p><p>В этом форке удалены системы D&amp;D и Pathfinder 2e: остались только данные и правила Cyberpunk RED.</p>`)
     default:return
   }
   render()
@@ -3637,34 +3638,11 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('beforeprint',preparePaper)
 window.addEventListener('afterprint',()=>{ui.compactPrint=false;$('paper').innerHTML=''})
 start()
+globalThis.__kzStart=start
 async function prepareOffline(){
+  // RED-only fork / embedded host: no service worker, files come from the game itself.
   const status=$('offline')
-  status.textContent='Подготовка офлайн-версии…'
-  try{
-    const workers=navigator.serviceWorker
-    let controller=workers.controller
-    workers.addEventListener('controllerchange',()=>{
-      if(controller&&workers.controller){
-        $('siteUpdate').innerHTML=button('reloadSite','Обновить Кузницу','refresh-cw','small picked')
-        toast('Новая версия готова. Обновите Кузницу, когда будет удобно.')
-      }
-      controller=workers.controller
-    })
-    const registration=await workers.register('./sw.js',{updateViaCache:'none'})
-    let checked=Date.now()
-    document.addEventListener('visibilitychange',()=>{
-      if(document.hidden||Date.now()-checked<5*60*1000)return
-      checked=Date.now()
-      registration.update().catch(()=>{}) // A tab can return to the foreground offline.
-    })
-    if(!registration.active&&registration.installing){
-      registration.installing.addEventListener('statechange',event=>{
-        if(event.target.state==='redundant'&&!registration.active)status.textContent='Офлайн-версия недоступна'
-      })
-    }
-    await navigator.serviceWorker.ready
-    status.innerHTML=icon('check',15)+'Доступно офлайн'
-  }catch{status.textContent='Офлайн-версия недоступна'}
+  if(status)status.textContent=''
 }
 if(localApp)$('offline').innerHTML=icon('check',15)+'Работает без интернета'
 else{

@@ -22,7 +22,7 @@
 .pfSystems button[data-value=red] b{font:italic 900 19px/1.2 Arial,sans-serif;text-transform:uppercase}
 
 @media screen{
-  :root[data-system=red]{
+  :where(html,#kz-app)[data-system=red]{
     --page:#0a0b0e;--panel:#13151a;--line:#30333c;--edge:#454953;--text:#f6f7fb;
     --sub:#ced1d9;--muted:#a9afbf;--gold:#70eef1;--ink:#090b0e;
     --red:#ff424b;--red-border:#913039;--red-deep:#33161d;--mono:Consolas,'Courier New',monospace;
@@ -30,7 +30,7 @@
     --city:url(assets/red-city.webp);--cut:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%);
     --stripes:repeating-linear-gradient(115deg,var(--red) 0 3px,transparent 3px 6px)
   }
-  [data-system=red] body:before{
+  [data-system=red] .kz-body:before{
     inset:0;height:100%;background:linear-gradient(180deg,#510f1845,transparent 700px),
       linear-gradient(#ffffff04 1px,transparent 1px) 0 0/40px 40px,linear-gradient(90deg,#ffffff04 1px,transparent 1px) 0 0/40px 40px
   }

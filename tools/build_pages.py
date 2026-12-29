@@ -34,7 +34,7 @@ def main() -> int:
     html = html.replace(marker, '<script defer src="./static-api.js"></script>\n  ' + marker, 1)
     (OUT / "index.html").write_text(html, encoding="utf-8")
 
-    for name in ("solo.js", "night-city-ui.css", "static-api.js"):
+    for name in ("solo.js", "kuznitsa-loader.js", "night-city-ui.css", "static-api.js"):
         shutil.copy2(WEB / name, OUT / name)
     shutil.copytree(WEB / "fonts", OUT / "fonts")
     shutil.copytree(WEB / "map", OUT / "map")

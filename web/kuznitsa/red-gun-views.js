@@ -1,5 +1,5 @@
 import {button,esc,icon} from './views.js'
-import {dice} from './rules.js'
+import {dice} from './dice.js'
 import {items} from './red-market.js'
 import {types,typeName,model,makers,patterns,grades,gradeFor,tableIndex,modTable,modsFor,fits,rollType,rollMod,gunName,randomGun,gunInfo,buyGun} from './red-gun.js'
 

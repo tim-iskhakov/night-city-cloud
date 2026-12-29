@@ -102,15 +102,16 @@ python3 tools/build_pages.py            # соберёт ../pages-build (index.h
   Журнал, Бросок d10, **Карта** (интерактивная карта Найт-Сити 2045), Справочник.
 - Карта — сборка [n0lavar/interactive_map_night_city_2045](https://github.com/n0lavar/interactive_map_night_city_2045)
   (GPLv3, лицензия и third-party notices — в `web/map/`), открывается в iframe `/map/index.html`.
-- **«Кузница героев»** (`web/kuznitsa/`) — полноценный конструктор и лист Cyberpunk RED: копия открытого проекта
-  [Alvetore/DNDCharGen](https://github.com/Alvetore/DNDCharGen) (коммит `a94e51a`, 2026-12-28; тот же исходник,
-  что был в handoff-бандле). Открывается из панели «Персонаж» кнопками «Создать лист / Редактировать» в диалоге
-  с iframe: внутри — шаги создания (роль, характеристики, навыки, снаряжение, кибер-, становление) и лист;
-  кнопка «Сохранить и в игру» переносит лист в кампанию через `web/kuznitsa/red.js` + `night-city-bridge.mjs`
-  (характеристики, навыки, ПЗ/ЧЕЛ/Удача, броня, оружие, эдди, роль-способность). Изменения относительно апстрима
-  — только host-параметры в `app.js` (`nightCity=1&character=<id>`, `builder=1`), `night-city-embed.css` и
-  заголовок страницы; см. `web/kuznitsa/README-upstream.md`. Ручной редактор `character-dialog` остался как
-  резервный (`openNativeCharacterDialog`).
+- **«Кузница героев»** (`web/kuznitsa/`) — конструктор и лист Cyberpunk RED: **RED-only форк**
+  [Alvetore/DNDCharGen](https://github.com/Alvetore/DNDCharGen) (ветка `night-city-red` в
+  [tim-iskhakov/DNDCharGen](https://github.com/tim-iskhakov/DNDCharGen), коммит `a94e51a` + правки форка).
+  Из форка удалены D&D 5e и Pathfinder 2e: модули, данные, справочники, стили и ассеты (~117 МБ → ~7 МБ);
+  справочник RED — 1 373 статьи. Встраивается **нативно, без iframe**: `web/kuznitsa-loader.js` монтирует
+  интерфейс Кузницы в shadow DOM контейнера `#kuznitsa-mount` (стили и разметка из `web/kuznitsa/index.html`,
+  изоляция CSS; `kuznitsa/kz-dom.js` — фасад `document` для shadow root). Кнопки «Создать лист /
+  Редактировать» открывают диалог, «Сохранить и в игру» переносит лист в кампанию через `kuznitsa/red.js`
+  + `night-city-bridge.mjs`. Ручной редактор `character-dialog` остался как резервный
+  (`openNativeCharacterDialog`). Подробности форка и список изменений — `web/kuznitsa/README.md`.
 
 Что сохранено из прежнего MVP: лист персонажа с вкладками «Обзор / Навыки / Снаряжение / История»,
 66 навыков, пресеты Streetrat для 10 ролей, бросок d10 с критами 1/10, боевой трекер (ПЗ/ОС/ранение,
@@ -149,7 +150,8 @@ web/solo.js               логика клиента
 web/night-city-ui.css     дизайн-система
 web/fonts/                шрифты и лицензии
 web/map/                  собранная интерактивная карта Найт-Сити 2045 (GPLv3)
-web/kuznitsa/             «Кузница героев» (Alvetore/DNDCharGen) + night-city-bridge.mjs
+web/kuznitsa/             «Кузница героев» — RED-only форк Alvetore/DNDCharGen + night-city-bridge.mjs
+web/kuznitsa-loader.js    нативный монтаж Кузницы в shadow DOM (без iframe)
 data/campaigns/           кампании (SCHEMA.md + jacket.json, karaoke-night.json, nothing-to-wear.json)
 data/rules_digest.json    справочник правил
 data/skill_catalog.json   каталог 66 навыков

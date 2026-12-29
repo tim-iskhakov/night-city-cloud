@@ -2397,7 +2397,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/rules":
             self._json(200, {"digest": RULES_DIGEST})
             return
-        assets = {"/": "solo.html", "/index.html": "solo.html", "/solo.js": "solo.js", "/night-city-ui.css": "night-city-ui.css"}
+        assets = {"/": "solo.html", "/index.html": "solo.html", "/solo.js": "solo.js", "/kuznitsa-loader.js": "kuznitsa-loader.js", "/night-city-ui.css": "night-city-ui.css"}
         name = assets.get(path)
         if not name:
             self.send_error(404)

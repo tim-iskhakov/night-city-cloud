@@ -1,5 +1,5 @@
 import {button,ib,esc,icon} from './views.js'
-import {dice} from './rules.js'
+import {dice} from './dice.js'
 import {roles} from './red.js'
 import {lifeGroups,setLife,lifeAnswer,customAnswer,lifeTextLimit} from './red-lifepath.js'
 

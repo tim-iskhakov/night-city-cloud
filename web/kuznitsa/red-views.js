@@ -1,3 +1,4 @@
+import { kzDocument as document } from './kz-dom.js'
 import {roles,roleLabel,stats,statRange,notes,ranges,isRedDead} from './red.js'
 import {recoverable} from './red-therapy.js'
 import {legacyMartial,martialForms,martialSkills,dlcGroup,skillTypes,skillType,skillLabel,extraSkill,nextSkillKey,nameSkill,removeSkillName} from './red-skills.js'

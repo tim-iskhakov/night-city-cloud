@@ -39,10 +39,11 @@ test('navigation is a bottom tab bar on phones and a side rail on wide screens',
   assert.match(ui, /\.campaign-card\[aria-pressed="true"\]/);
 });
 
-test('embedded Kuznitsa builder loads its embed stylesheet', () => {
+test('Kuznitsa fork ships only Cyberpunk RED stylesheets', () => {
   const html = fs.readFileSync(path.join(root, 'kuznitsa', 'index.html'), 'utf8');
   assert.match(html, /<title>[^<]*Кузница героев/);
-  assert.match(html, /night-city-embed\.css/);
   assert.match(html, /src="\.\/app\.js"/);
-  assert.ok(fs.existsSync(path.join(root, 'kuznitsa', 'night-city-embed.css')));
+  assert.ok(!html.includes('dnd-14.css') && !html.includes('pf2.css'), 'D&D/PF2 stylesheets are gone');
+  assert.ok(!fs.existsSync(path.join(root, 'kuznitsa', 'dnd-14.css')));
+  assert.ok(!fs.existsSync(path.join(root, 'kuznitsa', 'pf2.css')));
 });

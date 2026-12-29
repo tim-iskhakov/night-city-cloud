@@ -733,7 +733,7 @@ dialog::backdrop { background: rgba(2, 3, 6, .78); backdrop-filter: blur(3px); }
 .kuznitsa-host-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px 8px; border-bottom: 1px solid var(--nc-line); }
 .kuznitsa-host-head h2 { font-size: 18px; margin: 2px 0 0; }
 .kuznitsa-save-button { flex: 0 0 auto; }
-.kuznitsa-dialog iframe { width: 100%; height: 100%; border: 0; display: block; background: var(--nc-panel); }
+.kuznitsa-mount { min-height: 0; height: 100%; display: block; background: var(--nc-panel); }
 @media (max-width: 699px) {
   dialog.kuznitsa-dialog { padding: 0; border-top: 0; }
   dialog.kuznitsa-dialog .kuznitsa-host-head { position: sticky; top: 0; z-index: 3; background: var(--nc-panel); padding-top: calc(8px + env(safe-area-inset-top, 0px)); }

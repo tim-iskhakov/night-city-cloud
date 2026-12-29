@@ -1,3 +1,4 @@
+import { kzDocument as document } from './kz-dom.js'
 import {button,icon} from './views.js'
 import {injuries,traumaZones} from './red-trauma.js'
 import {animals} from './red-martial-dlc.js'

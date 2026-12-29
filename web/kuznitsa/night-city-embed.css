@@ -1,6 +1,0 @@
-/* Night City Cloud: встраивание «Кузницы героев» (Alvetore/DNDCharGen) в диалог игры.
- * Скрываем собственные шапку/подвал Кузницы — их заменяет заголовок диалога и кнопка «Сохранить и в игру». */
-body > header, body > footer, #siteUpdate { display: none !important; }
-body { background: #0f131c !important; }
-main.wrap { max-width: none !important; padding: 10px 12px 28px !important; }
-.intro h1 { font-size: 22px !important; margin: 0 0 6px !important; }
