@@ -1,0 +1,246 @@
+@media screen{
+  [data-system=red] #modal:has(.redShop){width:min(920px,97vw)}
+  [data-system=red] #modal:has(.redClinic){width:min(1180px,97vw)}
+  .modalBody:has(.redShop){overflow:hidden;padding-block:0;display:flex;flex-direction:column}
+  .redShop{display:flex;flex-direction:column;height:min(82dvh,810px);min-height:0}
+  .redFilters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,34%);gap:8px;margin-bottom:10px}
+  .redFilters select{font-size:13px;padding-left:9px}
+  .redSearchBox{position:relative;min-width:0}
+  .redSearchBox input{padding-right:46px}
+  [data-red-count]{position:absolute;top:50%;right:10px;transform:translateY(-50%);pointer-events:none;color:var(--gold);font:700 13px var(--mono)}
+  .redStore,.redCatalog{display:flex;min-height:0;min-width:0;flex:1}
+  .redStore{gap:16px}
+  .redCatalog{flex-direction:column;container-type:inline-size}
+  .redOffers,.redClinic{overflow-y:auto;overscroll-behavior:contain;scrollbar-color:var(--edge) transparent;padding-right:6px;min-height:0}
+  .redClinic{width:44%;border-right:1px solid var(--line);padding-right:12px}
+  .redOffers{flex:1}
+  .redCrumb:not(:empty){display:flex;align-items:center;gap:12px;padding:0 0 9px;border-bottom:1px solid var(--edge);font-size:15px}
+  .redCrumb button{flex:none}
+  .redCrumb [data-action=redClearFilters]{margin-left:auto;color:var(--sub)}
+  .redGearFilters:not(:empty){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid var(--edge)}
+  .redGearFilters select{padding:6px 27px 6px 8px;min-height:37px;font-size:13px}
+  .redGearFilters select:has(option:checked:not([value=""])){border-color:var(--gold);color:var(--gold)}
+  .redGearFilters .redRepTick{grid-column:1/-1;font-size:13px;margin:0;min-height:32px}
+  .redGearFilters .redFilterToggle{min-width:0;min-height:37px;gap:6px;padding:6px 8px;font-size:13px;text-align:left}
+  .redFilterToggle span{flex:1;overflow-wrap:anywhere;line-height:1.25}
+  .redFilterToggle b:not(:empty){padding:2px 5px;background:var(--gold);color:var(--ink);font:700 13px var(--mono)}
+  [data-system=red] .redGearFilters .redFilterToggle:is(.active,[aria-expanded=true]){color:var(--gold);border-color:var(--gold);background:#10252c}
+  .redFilterToggle[aria-expanded=true] .icon{transform:rotate(180deg)}
+  .redFilterOptions:not([hidden]){grid-column:1/-1;order:1;display:flex;flex-wrap:wrap;gap:5px;padding-top:2px}
+  .redFilterOptions label{display:flex;align-items:center;gap:7px;min-height:37px;padding:6px 10px;border:1px solid var(--edge);background:#0b0d12;color:var(--sub);cursor:pointer;font-size:13px;font-weight:650;overflow-wrap:anywhere}
+  .redFilterOptions label:has(:checked){background:#10252c;color:var(--gold);border-color:var(--gold)}
+  .redFilterOptions label:hover,.redFilterOptions label:focus-within{border-color:var(--gold)}
+  [data-system=red] .redFilterOptions input{flex:none;width:16px;height:16px;min-height:0;margin:0;padding:0;cursor:pointer;accent-color:var(--gold)}
+  .redCatalog:has(.redFilterOptions:not([hidden])){overflow-y:auto;scrollbar-color:var(--edge) transparent}
+  .redCatalog:has(.redFilterOptions:not([hidden])) .redOffers{min-height:145px}
+  .redDeptGroup h4{display:flex;gap:12px;align-items:center;margin:10px 0;color:#ff7f87;font:700 12px var(--mono);letter-spacing:1.6px;text-transform:uppercase}
+  .redDeptGroup h4:after{content:'';flex:1;height:1px;background:var(--red-border)}
+  .redDeptGroup>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:7px}
+  .redDeptGroup+.redDeptGroup{margin-top:20px}
+  .redDeptGroup button{display:grid;grid-template-columns:auto 1fr auto;align-content:center;min-height:66px;gap:10px;padding:9px 11px;text-align:left;font-size:13px;line-height:1.3;overflow-wrap:anywhere}
+  .redDeptGroup .icon{color:var(--gold)}
+  .redDeptGroup b{font:700 12px var(--mono);color:var(--muted)}
+  .redOffer{padding:14px 0;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+  .redOfferTitle{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+  .redOfferTitle h4{margin:0;font-size:16px;line-height:1.35}
+  .redOfferTitle .select{flex:0 0 46%;min-width:0}
+  .redOffer select{min-height:36px;font-size:13px;padding:5px 32px 5px 9px}
+  .redPrice{display:grid;grid-template-columns:minmax(0,1fr) minmax(135px,26%);gap:12px;align-items:center}
+  .redShop .redProductInfo p,.redOutfit p{font-size:13px;color:var(--sub);line-height:1.45;margin:5px 0 6px}
+  .redShopStats{display:flex;flex-wrap:wrap;gap:5px 16px;align-items:baseline;margin:3px 0 7px}
+  .redShopStats span{font-size:13px;font-weight:650;white-space:nowrap}
+  .redShopStats strong{font:700 18px var(--mono);color:var(--gold)}
+  .redGarments{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr));gap:5px;margin:10px 0}
+  .redGarments [data-garment]{display:grid;grid-template-columns:1fr auto;align-items:center;padding:5px 7px 5px 10px;gap:4px 6px;border:1px solid var(--line);background:#10171e}
+  .redGarments [data-garment].picked{border-color:var(--gold);background:#0d252c}
+  .redGarments b{font-size:13px;line-height:1.25;display:block}
+  .redGarments small{display:block;color:var(--sub);font-size:12px;margin-top:3px}
+  .redGarments .row{gap:4px;flex-wrap:nowrap}
+  .redGarments strong{font:700 15px var(--mono);min-width:22px;text-align:center}
+  .redGarments .picked strong,.redOutfitTotal [aria-live]{color:var(--gold)}
+  .redGarmentReturn,.redOutfitTotal{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;font-weight:650}
+  .redGarmentReturn{grid-column:1/-1;color:var(--sub);font-size:12px}
+  .redOutfitTotal{justify-content:flex-end}
+  .redOutfitTotal [aria-live]{flex:1 1 110px}
+  .redOutfitTotal:has(button:enabled){position:sticky;bottom:0;padding:8px 0;background:var(--panel);border-top:1px solid var(--edge)}
+  .redGarments [data-garment]{scroll-margin-bottom:78px}
+  .redOutfitTotal button:not(:disabled){background:var(--red-deep);color:#ff979d;border-color:var(--red-border)}
+  .redProductInfo small,.redStock small{display:block;color:var(--muted);font-size:12px;line-height:1.5}
+  .redProductInfo>b{display:block;margin-top:8px}
+  .redPurchase,.redStock{display:grid;justify-items:end;gap:6px;min-width:0}
+  .redPrice .row{gap:4px}
+  .redPrice strong{min-width:20px;text-align:center;font-family:var(--mono)}
+  .redOffer .redPrice :is([data-action=redBuy],[data-action=redPackAdd]){background:var(--red-deep);color:#ff979d;border-color:var(--red-border)}
+  .redMarketBar .redCash{margin-right:auto}
+  .redMarketBar button.small{min-height:40px}
+  [data-system=red] :is(.redMarketBar [data-action=redBackpack],.redPack [data-action=redEquip]):not(:disabled){color:var(--gold);border-color:#316769;background:#0a1a1e}
+  [data-system=red] :is(.redMarketBar [data-action=redBackpack],.redPack [data-action=redEquip]):hover:not(:disabled){background:#153136}
+  .redPackHint{font-size:14px;color:var(--sub);margin:10px 0}
+  .redPack{margin-block:14px;padding:12px 14px 4px;background:#0a141b;border-left:3px solid var(--gold);scroll-margin-top:var(--red-sticky)}
+  .redPack h4{display:flex;align-items:center;gap:8px;font-size:16px;margin:0 0 8px;color:var(--gold)}
+  .redPackRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px;border-top:1px solid var(--line);padding-block:6px;overflow-wrap:anywhere;scroll-margin-top:var(--red-sticky)}
+  .redPackRow summary small{display:block;color:var(--sub);font:600 13px/1.5 Manrope,Arial,sans-serif;margin-top:3px}
+  .redPackRow .row{gap:6px}
+  .redPackRow button{min-height:40px}
+  .redPackReason{grid-column:1/-1;color:#f3be8c;font-size:13px;margin-bottom:4px}
+  .redPrice .row button{min-height:40px}
+  .redPrice .redArmorBuy [data-action=redBuy]{min-width:98px}
+  .redPrice:has(.redArmorBuy){grid-template-columns:minmax(0,1fr) auto}
+  .redPrice .redReason{color:#f3be8c;text-align:right}
+  .redReceipt{padding-block:10px;border-top:1px solid var(--edge);font-size:13px;min-height:58px}
+  .redReceipt button{flex:none}
+  .redZoneSummary,.redArmorNow{margin-top:8px;background:#0a141b;color:var(--gold);padding:10px 12px;border-left:3px solid var(--gold);font-size:13px}
+  .redArmorNow{display:flex;flex-wrap:wrap;gap:8px}
+  .redArmorNow>div{flex:1 1 98px}
+  .redZoneSummary small,.redArmorNow span{display:block;font-size:12px;color:var(--sub);margin-top:3px}
+  .redTechSlot{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin-top:8px}
+  .redTechSlot button.small{min-height:40px}
+  .redTechSlot small{flex:1 1 175px;margin:0;line-height:1.45}
+  .redSlotOwned{padding:10px 12px;border-left:3px solid var(--gold);background:#0a141b;overflow-wrap:anywhere}
+  .redSlotOwned h4{color:var(--gold);margin:0}
+  .redSlotOwned .redPrice{padding-block:8px}
+  .redSlotOwned .redPrice+.redPrice{border-top:1px solid var(--line)}
+  .redSlotOwned details{margin:0;border:0}
+  .redSlotOwned summary{font:700 14px/1.35 Manrope,Arial,sans-serif;justify-content:flex-start;gap:6px;padding:4px 0}
+  .redSlotOwned .redProductInfo>b{margin-top:3px}
+  .redSlotOwned .redStock{white-space:normal;overflow-wrap:anywhere}
+  .redDefense,.redHitPanel,.redWeaponInfo,.redMagazine,.redFireModes,[data-red-inventory]{margin:0;border:0}
+  .redDefense p{font-size:13px;color:var(--sub);margin:7px 0}
+  .redArmorCards.redProtection{padding:0;gap:4px;margin:4px 0;align-items:stretch;flex-wrap:nowrap}
+  .redArmorCards.redProtection>span{flex:1 1 0;min-width:0;min-height:44px;flex-direction:column;gap:2px;padding:4px 2px;text-align:center;overflow-wrap:anywhere}
+  .redArmorCards.redProtection b{font-size:13px;white-space:normal}
+  .redDefense .redArmorCards .icon{color:var(--gold);align-self:center}
+  .redHitPanel>summary{color:var(--gold);font-size:14px;min-height:44px;padding:4px 0}
+  .redHitPanel .redRepairs{margin-block:8px}
+  #redHit .hpChange{grid-column:1/-1;margin:0}
+  #redHit .hpChange button{padding-inline:3px;gap:3px}
+  [data-system=red] #redHit input:placeholder-shown:not(:user-invalid){border-color:var(--edge)}
+  .redWeaponList{container-type:inline-size}
+  .redWeaponHead,.redWeaponInfo>summary{display:grid;grid-template-columns:minmax(0,1fr) 40px 62px 36px 16px;gap:5px;align-items:center;text-align:center}
+  .redSupplyHead{display:flex;align-items:center;gap:6px;justify-content:space-between;padding-right:28px}
+  .redSupplyHead>span,.redWeaponHead>span{color:var(--sub);font:700 12px var(--mono)}
+  .redSupplyHead h4,.redWeaponHead h4{margin:0;text-align:left}
+  .redWeaponInfo>summary>span:first-child{text-align:left}
+  :is(.redWeaponHead,.redSupplyHead)+.redOwned{margin-top:3px}
+  .redItem[data-red-weapon],.redItem.redInventoryRow{grid-template-columns:minmax(0,1fr);gap:0;padding:0}
+  .redInventoryRow>button{justify-self:start;margin-bottom:8px}
+  .redItem.redKitRow{padding-block:4px}
+  .redKitRow details{margin:0;border:0}
+  .redKitRow summary{padding:5px 0;gap:6px;min-height:44px;font:700 14px/1.35 Manrope,Arial,sans-serif}
+  .redKitRow details[open] summary,.redKitRow summary .icon{color:var(--gold)}
+  .redKitRow details small{display:block;color:var(--sub);font:500 13px/1.45 Manrope,Arial,sans-serif}
+  .redKitRow summary small{font-size:12px}
+  .redKitRow summary small b{color:var(--gold);font:700 15px var(--mono);white-space:nowrap}
+  .redWeaponInfo>summary,[data-red-inventory]>summary{padding:6px 0;min-height:44px;font:700 14px/1.3 Manrope,Arial,sans-serif}
+  .redWeaponInfo>summary>b,[data-red-inventory]>summary>b{font:700 14px var(--mono);color:var(--gold)}
+  [data-red-inventory]>summary>b{margin-left:auto;white-space:nowrap}
+  .redWeaponInfo>summary>.redAlert{grid-column:2/5;font-size:13px}
+  .redWeaponInfo>summary .icon,[data-red-inventory]>summary .icon{color:var(--gold)}
+  .redWeaponInfo>summary small,.redWeaponInfo>small:not(.redAlert),[data-red-inventory]>small{display:block;color:var(--sub);font-size:13px;font-weight:500;line-height:1.45}
+  .redWeaponInfo[open],[data-red-inventory][open]{padding-bottom:10px}
+  .redWeaponInfo[open]>summary,[data-red-inventory][open]>summary{color:var(--gold)}
+  .redWeaponInfo>.redGun{margin-bottom:8px}
+  .redAmmo{margin-top:0}
+  .redAmmo summary{padding:6px 8px;background:#0b0d12;border-left:2px solid var(--gold)}
+  .redFireModes{margin-bottom:6px}
+  .redFireModes summary{color:var(--sub);border-color:var(--edge)}
+  .redAmmo .redLoad button.primary{flex:1 1 auto;padding-inline:8px}
+  .redAmmo .redDodge{margin:6px 0}
+  .redAmmo .redLoad .field>span:first-child:not(.select){margin-bottom:4px}
+  .redAmmo+.redAttack button{font-size:12px;padding:6px;gap:5px;min-height:36px}
+  .redMap{display:grid;grid-template-columns:minmax(0,1fr) 25% minmax(0,1fr);grid-auto-rows:minmax(58px,auto);gap:6px 0;padding:7px;background:#0a0f15;contain:inline-size;container-type:inline-size}
+  .redFigure{grid-area:1/2/7/3;background:url(assets/red-body.svg) center/100% 100% no-repeat}
+  .redGearMap .redFigure{grid-row:1/6;background:url(assets/red-loadout.svg) center/100% 100% no-repeat}
+  .redGearMap{margin-bottom:12px;grid-auto-rows:minmax(62px,auto)}
+  .redGearMap .redZone>span{line-height:1.25}
+  .redMap button.redZone{min-width:0;display:flex;flex-direction:column;align-items:stretch;justify-content:center;text-align:left;gap:5px;line-height:1.2;font-size:13px;
+    background:linear-gradient(110deg,#161f27,#11161e);padding:8px;white-space:normal;overflow-wrap:anywhere;border:1px solid #34424a;border-left:2px solid #52636f}
+  .redMap button.installed{border-left-color:var(--gold)}
+  .redMap button.redZone[aria-pressed=true]{border:1px solid var(--red);border-left-width:3px;background:#351920}
+  .redMap button.redZone:hover:not(:disabled){background:#173036;border-color:var(--gold)}
+  .redZone>span{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted)}
+  .redZone .icon{color:#ff868e}
+  .redZone.installed :is(span,.icon){color:var(--gold)}
+  .redZone .redCapacity{gap:2px}
+  .redCapacity i{height:4px;background:#364850;flex:1}
+  .redCapacity i.used{background:var(--gold)}
+  .redZone small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:11px;color:var(--sub)}
+  .redMap .redZone:nth-child(even){grid-column:1}
+  .redMap .redZone:nth-child(odd){grid-column:3}
+  .redMap:has([data-value="zone:mono"]) [data-value="zone:limb"]{grid-column:1/-1}
+  .redMap:has([data-value="zone:mono"]) [data-value="zone:limb"]~.redZone:nth-child(even){grid-column:3}
+  .redMap:has([data-value="zone:mono"]) [data-value="zone:limb"]~.redZone:nth-child(odd){grid-column:1}
+}
+@container (min-width:500px){
+  .redSheet .redGearMap button.redZone{font-size:15px;padding-inline:12px}
+  .redSheet .redGearMap .redZone :is(span,small){font-size:13px}
+}
+@container (max-width:350px){
+  .redWeaponHead,.redWeaponInfo>summary{grid-template-columns:minmax(0,1fr) 34px 54px 32px 16px;gap:3px}
+  .redWeaponHead>span{font-size:11px}
+  .redWeaponInfo>summary{font-size:13px}
+  .redWeaponInfo>summary>b{font-size:12px}
+}
+@container (max-width:520px){
+  .redGearFilters:not(:empty){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .redGearFilters .select:only-child{grid-column:1/-1}
+  .redGearFilters select,.redGearFilters .redFilterToggle{font-size:12px}
+  .redGearFilters .redFilterToggle,.redFilterOptions label{min-height:44px}
+  .redCrumb:not(:empty){gap:7px;font-size:14px}
+  .redCrumb button.small{padding:6px 8px;font-size:12px}
+  .redCrumb [data-action=redClearFilters] .icon{display:none}
+  .redDeptGroup>div{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  .redDeptGroup button{grid-template-columns:1fr auto;gap:5px;padding:9px;min-height:75px;font-size:12px}
+  .redDeptGroup button span{grid-row:2;grid-column:1/-1}
+  .redDeptGroup button b{text-align:right}
+  .redOfferTitle{align-items:stretch;flex-direction:column}
+  .redOfferTitle .select{flex:auto}
+  .redPrice,.redPrice:has(.redArmorBuy){grid-template-columns:minmax(0,1fr);gap:8px}
+  .redPurchase,.redStock{justify-items:start}
+  .redPrice .redReason{text-align:left}
+  .redArmorBuy{display:flex;gap:7px;flex-wrap:wrap}
+  .redPrice .redArmorBuy [data-action=redBuy]{min-width:84px}
+}
+@container (max-width:360px){
+  .redMap button.redZone{padding:5px;font-size:clamp(11px,3.8cqi,12px)}
+  .redZone>span{font-size:10px}
+  .redGearMap [data-value="kit:ammo"] small{-webkit-line-clamp:3}
+  .redFigure{background-size:140% 100%}
+}
+@media screen and (max-width:840px){
+  .redShop[data-dept=""]:not(.searching) .redStore{display:block;overflow-y:auto;overscroll-behavior:contain}
+  .redClinic{display:none}
+  .redShop[data-dept=""]:not(.searching) .redClinic{display:block;width:auto;border:0;padding:0}
+  .redShop[data-dept=""]:not(.searching) .redClinic+.redCatalog .redOffers{overflow:visible}
+  .redMap{max-width:520px;margin-inline:auto}
+}
+@media screen and (max-width:620px){
+  .redPack{padding-inline:10px}
+  .redPackRow{grid-template-columns:minmax(0,1fr);padding-block:8px}
+  .redPackRow .row{padding-bottom:4px}
+  .redMarketBar{flex-wrap:wrap}
+  .redMarketBar button.small{padding:6px 8px;font-size:13px}
+  [data-system=red] #modal:has(.redShop){width:100vw;max-height:100dvh;--inset:10px}
+  .redShop{height:100dvh}
+  .redFilters{gap:5px;grid-template-columns:minmax(0,1fr) minmax(0,37%)}
+  .redFilters :is(input,select){font-size:12px;padding-left:7px}
+  .redOffers{padding-right:3px}
+  .redReceipt{font-size:12px;line-height:1.3;gap:6px}
+  .redReceipt span{max-height:65px;overflow:auto}
+}
+@media screen and (max-width:460px){
+  .redMarketBar .redCash{flex-basis:100%}
+  .redMarketBar button.small{flex:auto}
+  .redMarketBar button.primary svg{display:none}
+}
+@media screen and (max-height:650px){
+  .redShop .redCatalog{overflow-y:auto;scrollbar-color:var(--edge) transparent}
+  .redShop .redCatalog .redOffers{overflow:visible}
+  .redCatalog .redCrumb{position:sticky;top:0;z-index:1;background:var(--panel)}
+  .redShop .redDirect[open]{max-height:27dvh;overflow-y:auto;flex-shrink:0}
+}
+@media screen and (max-height:465px){
+  .redFilters{margin-block:3px}
+  .redReceipt{min-height:40px;padding-block:2px}
+  .redShop{height:100dvh}
+}

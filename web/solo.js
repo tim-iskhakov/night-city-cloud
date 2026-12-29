@@ -1290,7 +1290,7 @@ function applyCharacterPreset(role, variant = 6) {
   app.characterPresetApplied = true;
   return true;
 }
-function openCharacterDialog() {
+function openNativeCharacterDialog() {
   const character = app.session?.character;
   $("character-dialog-title").textContent = character ? "Лист персонажа" : "Создать персонажа";
   $("character-template").value = "";
@@ -1315,6 +1315,132 @@ function nativeRedCampaignName(native) {
 }
 function nativeRedDraftShouldBePreserved(character, storedValue) {
   return !character && Boolean(storedValue);
+}
+function openCharacterDialog() {
+  const character = app.session?.character;
+  const dialog = $("kuznitsa-dialog");
+  const frame = $("kuznitsa-frame");
+  try {
+    const storedId = localStorage.getItem("nightcity.nativeCharacterId");
+    const characterId = character && app.nativeCharacterId ? app.nativeCharacterId : (storedId || crypto.randomUUID());
+    app.nativeCharacterId = characterId;
+    localStorage.setItem("nightcity.nativeCharacterId", characterId);
+    const nativeKey = `forge24.v1.${characterId}`;
+    const storedNative = localStorage.getItem(nativeKey);
+    if (character?.redNative) {
+      localStorage.setItem(nativeKey, JSON.stringify(character.redNative));
+      localStorage.removeItem("nightcity.legacy");
+    } else if (character) {
+      localStorage.removeItem(nativeKey);
+      localStorage.setItem("nightcity.legacy", JSON.stringify(character));
+    } else {
+      if (!nativeRedDraftShouldBePreserved(character, storedNative)) localStorage.removeItem(nativeKey);
+      localStorage.removeItem("nightcity.legacy");
+    }
+    localStorage.setItem("forge24.v1.active", characterId);
+    localStorage.setItem("forge24.v1.last.red", characterId);
+    localStorage.setItem("forge24.v1.system", "red");
+    frame.src = `./kuznitsa/index.html?nightCity=1&character=${encodeURIComponent(characterId)}&host=${Date.now()}`;
+    dialog.showModal();
+  } catch (error) {
+    showToast(`Не удалось открыть конструктор: ${error.message}`, true);
+  }
+}
+async function persistNativeRedCharacter(characterId, rawValue) {
+  if (!rawValue || !nativeRedSyncCanCommit({ characterId, activeCharacterId: app.nativeCharacterId, hasSession: Boolean(app.session) })) return false;
+  const { readRed, calculateRed, roles } = await import("./kuznitsa/red.js");
+  const [combatTools, bridge] = await Promise.all([
+    import("./kuznitsa/red-ammo.js"),
+    import("./kuznitsa/night-city-bridge.mjs"),
+  ]);
+  const native = readRed(JSON.parse(rawValue));
+  const name = nativeRedCampaignName(native);
+  if (!name) return false;
+  native.name = name;
+  const derived = calculateRed(native);
+  const character = mergeNativeRedCharacter(app.session.character, native, derived, roles, app.skillCatalog);
+  character.sheet.weapons = bridge.mapNativeRedWeapons(native, derived, combatTools, character.sheet.weapons);
+  const result = await api("/api/session/character", { method: "POST", body: JSON.stringify({ character }) });
+  if (!nativeRedSyncCanCommit({ characterId, activeCharacterId: app.nativeCharacterId, hasSession: Boolean(app.session) })) return false;
+  app.session = result.session;
+  renderSession();
+  return true;
+}
+function focusNativeRedName() {
+  try {
+    const frame = $("kuznitsa-frame");
+    const url = new URL(frame.src);
+    url.searchParams.set("builder", "1");
+    url.searchParams.set("host", String(Date.now()));
+    frame.addEventListener("load", () => {
+      const input = frame.contentDocument?.querySelector('[data-text="name"]');
+      input?.focus();
+      input?.scrollIntoView?.({ block: "center" });
+    }, { once: true });
+    frame.src = url.toString();
+  } catch { /* The same-origin sheet is still accessible after its first render. */ }
+}
+async function saveNativeRedAndReturn() {
+  const characterId = app.nativeCharacterId;
+  const nativeKey = `forge24.v1.${characterId}`;
+  const rawValue = localStorage.getItem(nativeKey);
+  if (!rawValue) {
+    showToast("Лист пока не найден. Оставь Кузницу открытой и попробуй ещё раз.", true);
+    return false;
+  }
+  try {
+    const { readRed } = await import("./kuznitsa/red.js");
+    const native = readRed(JSON.parse(rawValue));
+    if (!nativeRedCampaignName(native)) {
+      focusNativeRedName();
+      showToast("Укажи прозвище персонажа — без него лист не попадёт в кампанию.", true);
+      return false;
+    }
+    const button = $("kuznitsa-save-return");
+    button.disabled = true;
+    button.textContent = "Сохраняю…";
+    window.clearTimeout(app.nativeSaveTimer);
+    app.nativeSavePromise = app.nativeSavePromise.catch(() => {}).then(() =>
+      persistNativeRedCharacter(characterId, localStorage.getItem(nativeKey) || rawValue));
+    const saved = await app.nativeSavePromise;
+    if (!saved) {
+      focusNativeRedName();
+      showToast("Не удалось сохранить лист. Проверь прозвище и попробуй снова.", true);
+      return false;
+    }
+    $("kuznitsa-dialog").close();
+    setActiveView("scene");
+    showToast("Персонаж сохранён в кампанию. Можно играть.");
+    return true;
+  } catch (error) {
+    showToast(`Не удалось сохранить персонажа: ${error.message}`, true);
+    return false;
+  } finally {
+    const button = $("kuznitsa-save-return");
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Сохранить и в игру";
+    }
+  }
+}
+function queueNativeRedSync(characterId, rawValue) {
+  if (!rawValue || !nativeRedSyncCanCommit({ characterId, activeCharacterId: app.nativeCharacterId, hasSession: Boolean(app.session) })) return;
+  window.clearTimeout(app.nativeSaveTimer);
+  app.nativeSaveTimer = window.setTimeout(() => {
+    const value = rawValue;
+    app.nativeSavePromise = app.nativeSavePromise.catch(() => {}).then(async () => {
+      if (!nativeRedSyncCanCommit({ characterId, activeCharacterId: app.nativeCharacterId, hasSession: Boolean(app.session) })) return;
+      try {
+        if (await persistNativeRedCharacter(characterId, value)) showToast("Лист Cyberpunk RED сохранён в кампанию.");
+      } catch (error) {
+        showToast(`Не удалось синхронизировать лист: ${error.message}`, true);
+      }
+    });
+  }, 250);
+}
+function handleNativeRedStorage(event) {
+  if (event.key !== `forge24.v1.${app.nativeCharacterId}` || !event.newValue) return;
+  queueNativeRedSync(app.nativeCharacterId, event.newValue);
 }
 async function saveCharacter(event) {
   event.preventDefault();
@@ -1638,6 +1764,12 @@ function init() {
   $("create-character").addEventListener("click", openCharacterDialog);
   $("edit-character").addEventListener("click", openCharacterDialog);
   $("create-character-inline").addEventListener("click", openCharacterDialog);
+  $("kuznitsa-save-return").addEventListener("click", saveNativeRedAndReturn);
+  $("kuznitsa-dialog").addEventListener("cancel", (event) => {
+    event.preventDefault();
+    saveNativeRedAndReturn();
+  });
+  window.addEventListener("storage", handleNativeRedStorage);
   $("new-campaign").addEventListener("click", newCampaign);
   $("campaign-backup-open").addEventListener("click", () => $("campaign-backup-dialog").showModal());
   $("campaign-backup-export").addEventListener("click", downloadCampaignBackup);

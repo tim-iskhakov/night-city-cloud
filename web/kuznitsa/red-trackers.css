@@ -1,0 +1,36 @@
+@media screen{
+  [data-system=red] #modal:has(.redHumanity){width:min(440px,96vw)}
+  .redHumanity strong{color:var(--gold);font:700 21px/1.2 var(--mono)}
+  .redHumanity small{display:block;color:var(--muted);line-height:1.55}
+  .redHumanity .field{font-size:13px;color:var(--sub)}
+  .redQuickActions{display:flex;gap:6px;margin:6px 0 12px}
+  .redQuickActions .redAbilityControls{display:contents}
+  .redQuickActions button{flex:1 1 auto;min-width:0;min-height:44px;white-space:normal;line-height:1.35;padding:5px 8px}
+  [data-system=red] button.redUrgent{color:#ffaaa6;border-color:var(--red)}
+  [data-system=red] #hpResult{flex-wrap:wrap;scroll-margin-block:110px 12px}
+  #hpResult:not(.redFloating) [data-action=redDismiss]{display:none}
+  #redHit+#hpResult{background:#101f25;border-left:3px solid var(--gold);padding:6px 10px;margin-bottom:10px;font-size:13px}
+  #redHit+#hpResult:empty{display:none}
+  [data-system=red] #hpResult.redFloating:not(:empty){
+    position:fixed;z-index:5;bottom:max(15px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+    width:min(94vw,540px);padding:9px 14px;background:#141b23;border:1px solid #40717c;
+    border-top:3px solid var(--gold);box-shadow:0 8px 26px #000b;font-size:14px;color:var(--text)
+  }
+  #hpResult.redFloating span,#redHit+#hpResult>span{flex:1 1 145px}
+  #hpResult.redFloating [data-action=redDismiss]{width:30px;min-height:32px}
+  #hpResult.redFloating button.plain{padding-inline:4px;min-height:38px}
+  [data-system=red] .hpChange button.harm{color:#ffaaa6;border-color:#884c53;background:#ef73731a}
+  [data-system=red] .hpChange button.heal{color:#91dec0;border-color:#397666;background:#62c49c18}
+  [data-system=red] .hpChange button.harm:hover:not(:disabled){background:#ef73732b;border-color:#ed928b}
+  [data-system=red] .hpChange button.heal:hover:not(:disabled){background:#62c49c2b;border-color:#78cdb0}
+}
+@media screen and (max-width:520px),screen and (min-width:901px) and (max-width:1050px){
+  .redQuickActions button{padding-inline:3px;font-size:12px}
+  .redQuickActions button .icon{display:none}
+}
+@media screen and (max-width:400px){
+  [data-system=red] .hpChange button{font-size:12px;padding-inline:2px;gap:2px}
+}
+@media screen and (max-width:360px){
+  #redHit .hpChange button svg{display:none}
+}

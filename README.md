@@ -102,10 +102,15 @@ python3 tools/build_pages.py            # соберёт ../pages-build (index.h
   Журнал, Бросок d10, **Карта** (интерактивная карта Найт-Сити 2045), Справочник.
 - Карта — сборка [n0lavar/interactive_map_night_city_2045](https://github.com/n0lavar/interactive_map_night_city_2045)
   (GPLv3, лицензия и third-party notices — в `web/map/`), открывается в iframe `/map/index.html`.
-- Лист персонажа редактируется во встроенном диалоге (пресеты ролей + ручные значения). Встроенная
-  «Кузница героев» (`web/kuznitsa/*`) из handoff-бандла не восстанавливалась — её исходников в архиве не было,
-  а апстрим Alvetore — другое React-приложение; интеграция отключена (остался только `night-city-bridge.mjs`
-  с чистыми функциями и его тесты).
+- **«Кузница героев»** (`web/kuznitsa/`) — полноценный конструктор и лист Cyberpunk RED: копия открытого проекта
+  [Alvetore/DNDCharGen](https://github.com/Alvetore/DNDCharGen) (коммит `a94e51a`, 2026-12-28; тот же исходник,
+  что был в handoff-бандле). Открывается из панели «Персонаж» кнопками «Создать лист / Редактировать» в диалоге
+  с iframe: внутри — шаги создания (роль, характеристики, навыки, снаряжение, кибер-, становление) и лист;
+  кнопка «Сохранить и в игру» переносит лист в кампанию через `web/kuznitsa/red.js` + `night-city-bridge.mjs`
+  (характеристики, навыки, ПЗ/ЧЕЛ/Удача, броня, оружие, эдди, роль-способность). Изменения относительно апстрима
+  — только host-параметры в `app.js` (`nightCity=1&character=<id>`, `builder=1`), `night-city-embed.css` и
+  заголовок страницы; см. `web/kuznitsa/README-upstream.md`. Ручной редактор `character-dialog` остался как
+  резервный (`openNativeCharacterDialog`).
 
 Что сохранено из прежнего MVP: лист персонажа с вкладками «Обзор / Навыки / Снаряжение / История»,
 66 навыков, пресеты Streetrat для 10 ролей, бросок d10 с критами 1/10, боевой трекер (ПЗ/ОС/ранение,
@@ -133,8 +138,6 @@ python3 -m py_compile server.py && node --check web/solo.js
 - Карта в iframe по умолчанию на английском (язык переключается в самой карте); плотность маркеров в центре
   города — особенность апстрима.
 - Тексты кампаний адаптированы под одного игрока и не воспроизводят книги целиком.
-- Встроенная «Кузница героев» недоступна (см. выше) — её нужно вернуть отдельно, если владелец пришлёт
-  недостающие `web/kuznitsa/app.js`, `index.html`, `red.js`, `red-ammo.js`.
 
 ## Файлы
 
@@ -146,7 +149,7 @@ web/solo.js               логика клиента
 web/night-city-ui.css     дизайн-система
 web/fonts/                шрифты и лицензии
 web/map/                  собранная интерактивная карта Найт-Сити 2045 (GPLv3)
-web/kuznitsa/             night-city-bridge.mjs (чистые функции-мосты)
+web/kuznitsa/             «Кузница героев» (Alvetore/DNDCharGen) + night-city-bridge.mjs
 data/campaigns/           кампании (SCHEMA.md + jacket.json, karaoke-night.json, nothing-to-wear.json)
 data/rules_digest.json    справочник правил
 data/skill_catalog.json   каталог 66 навыков

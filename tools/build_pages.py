@@ -38,6 +38,7 @@ def main() -> int:
         shutil.copy2(WEB / name, OUT / name)
     shutil.copytree(WEB / "fonts", OUT / "fonts")
     shutil.copytree(WEB / "map", OUT / "map")
+    shutil.copytree(WEB / "kuznitsa", OUT / "kuznitsa")
 
     data_out = OUT / "data"
     data_out.mkdir()

@@ -38,3 +38,11 @@ test('navigation is a bottom tab bar on phones and a side rail on wide screens',
   assert.match(ui, /@media \(min-width:\s*1024px\)[\s\S]*?\.nav-rail\s*\{[^}]*position:\s*sticky/s);
   assert.match(ui, /\.campaign-card\[aria-pressed="true"\]/);
 });
+
+test('embedded Kuznitsa builder loads its embed stylesheet', () => {
+  const html = fs.readFileSync(path.join(root, 'kuznitsa', 'index.html'), 'utf8');
+  assert.match(html, /<title>[^<]*Кузница героев/);
+  assert.match(html, /night-city-embed\.css/);
+  assert.match(html, /src="\.\/app\.js"/);
+  assert.ok(fs.existsSync(path.join(root, 'kuznitsa', 'night-city-embed.css')));
+});

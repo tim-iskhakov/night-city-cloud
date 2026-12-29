@@ -690,7 +690,7 @@ dialog::backdrop { background: rgba(2, 3, 6, .78); backdrop-filter: blur(3px); }
   .scene-dock { position: static; }
   .character-record-layout { grid-template-columns: 320px minmax(0, 1fr); align-items: start; }
   .panel, .provider-card { padding: 18px 18px; }
-  .toast { top: 26px; bottom: auto; }
+  .toast { top: auto; bottom: 26px; }
   .solo-start-form-wrap .campaign-grid { grid-template-columns: 1fr; }
 }
 
@@ -726,3 +726,17 @@ dialog::backdrop { background: rgba(2, 3, 6, .78); backdrop-filter: blur(3px); }
 .campaign-card[aria-pressed="true"]::after { content: "✓ ВЫБРАНО"; position: absolute; top: 10px; right: 10px; font-family: var(--nc-head); font-size: 10px; letter-spacing: .08em; color: #0b0d10; background: var(--campaign-accent, var(--nc-yellow)); padding: 2px 6px; }
 
 .campaign-card[aria-pressed="true"] .campaign-card-sub { padding-right: 84px; }
+
+/* «Кузница героев»: диалог с iframe конструктора (Alvetore/DNDCharGen) */
+.kuznitsa-dialog { width: min(1280px, calc(100vw - 12px)); height: min(92vh, 960px); max-height: 92vh; padding: 0; overflow: hidden; display: none; grid-template-rows: auto 1fr; }
+.kuznitsa-dialog[open] { display: grid; }
+.kuznitsa-host-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px 8px; border-bottom: 1px solid var(--nc-line); }
+.kuznitsa-host-head h2 { font-size: 18px; margin: 2px 0 0; }
+.kuznitsa-save-button { flex: 0 0 auto; }
+.kuznitsa-dialog iframe { width: 100%; height: 100%; border: 0; display: block; background: var(--nc-panel); }
+@media (max-width: 699px) {
+  dialog.kuznitsa-dialog { padding: 0; border-top: 0; }
+  dialog.kuznitsa-dialog .kuznitsa-host-head { position: sticky; top: 0; z-index: 3; background: var(--nc-panel); padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
+  .kuznitsa-host-head h2 { font-size: 16px; }
+  .kuznitsa-save-button { padding: 8px 12px; font-size: 12px; }
+}

@@ -804,6 +804,20 @@ class StaticAssetTests(unittest.TestCase):
         self.assertIn("font/woff2", content_type)
         self.assertGreater(len(body), 1000)
 
+    def test_embedded_kuznitsa_entrypoint_is_served(self):
+        status, content_type, body = self._get("/kuznitsa/index.html")
+        text = body.decode("utf-8", "replace")
+
+        self.assertEqual(status, 200, text[:200])
+        self.assertIn("text/html", content_type)
+        self.assertIn("Кузница героев", text)
+
+    def test_embedded_kuznitsa_script_is_served(self):
+        status, content_type, body = self._get("/kuznitsa/app.js")
+        self.assertEqual(status, 200)
+        self.assertIn("javascript", content_type)
+        self.assertGreater(len(body), 100_000)
+
     def test_embedded_night_city_map_is_served(self):
         status, content_type, body = self._get("/map/index.html")
         text = body.decode("utf-8", "replace")
